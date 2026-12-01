@@ -161,6 +161,10 @@ details.adv summary{font-weight:700}
 .chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .chap span{display:grid}
 .list-bar{justify-content:space-between;margin-bottom:8px}
+/* study-only tools are hidden in the theater look (data is kept) */
+:root[data-look="theater"] [data-tabbtn="vocab"],
+:root[data-look="theater"] #pane-vocab,
+:root[data-look="theater"] #words-wrap{display:none!important}
 .quiz-start{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .quiz{display:grid;gap:12px}
 .quiz-body{display:grid;gap:12px;justify-items:start;padding:18px;border:1px solid var(--accent);border-radius:14px;background:var(--surface)}
@@ -220,7 +224,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v29</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v30</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -1475,7 +1479,7 @@ function setTab(t){
   store.set("jp-tab",t);
 }
 document.querySelectorAll("[data-tabbtn]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tabbtn)));
-setTab(["list","sum","full","vocab"].includes(store.get("jp-tab"))?store.get("jp-tab"):"list");
+{ const t=store.get("jp-tab"); const ok=["list","sum","full"].includes(t) || (t==="vocab" && document.documentElement.getAttribute("data-look")!=="theater"); setTab(ok?t:"list"); }
 
 /* ---------- caption look ---------- */
 const CAP_COLORS={white:"#FFFFFF",yellow:"#FFE45C",cyan:"#8FE3FF"};
@@ -1498,6 +1502,7 @@ function setLook(l){
   if(l==="theater"){ $("#mode").value="t"; $("#cap-bg").value="none"; $("#cap-color").value="white"; }
   else { $("#mode").value="to"; $("#cap-bg").value="dark"; $("#cap-color").value="white"; }
   applyCapStyle(); lastKey=""; tick();
+  if(l==="theater" && store.get("jp-tab")==="vocab") setTab("list");
 }
 document.querySelectorAll(".looks [data-look]").forEach(b=>b.addEventListener("click",()=>setLook(b.dataset.look)));
 markLook();
@@ -1514,7 +1519,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v29";
+const APP_VERSION="v30";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
