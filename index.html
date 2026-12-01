@@ -1077,9 +1077,20 @@ function guessLang(t){
   if(/[฀-๿]/.test(t)) return "th-TH";
   return "en-US";
 }
+const LANG_LABEL={"ko-KR":"韓国語","ja-JP":"日本語","zh-CN":"中国語","th-TH":"タイ語","en-US":"英語"};
+try{ speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged",()=>speechSynthesis.getVoices()); }catch(e){}
+/* returns "" when speaking, otherwise a message explaining why it cannot */
 function speak(t){
-  try{ if(!("speechSynthesis" in window)||!t) return false; speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(t); u.lang=guessLang(t); u.rate=0.9; speechSynthesis.speak(u); return true; }catch(e){ return false; }
+  if(!t) return "";
+  if(!("speechSynthesis" in window)) return "この端末（ブラウザ）は読み上げに対応していません。";
+  try{
+    const lang=guessLang(t), voices=speechSynthesis.getVoices();
+    const v=voices.find(x=>x.lang.replace("_","-").toLowerCase()===lang.toLowerCase()) || voices.find(x=>x.lang.toLowerCase().startsWith(lang.slice(0,2)));
+    if(voices.length && !v) return `この端末には${LANG_LABEL[lang]||"この言語"}の読み上げ音声がありません。端末の設定（音声読み上げ）で追加できる場合があります。`;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t); u.lang=lang; if(v) u.voice=v; u.rate=0.9; speechSynthesis.speak(u);
+    return "";
+  }catch(e){ return "読み上げできませんでした。"; }
 }
 
 /* ---------- words of the current line ---------- */
@@ -1157,14 +1168,14 @@ function showWordCard(r,cue){
   if(r.note){ const n=document.createElement("p"); n.className="note"; n.textContent=r.note; b.append(n); }
   if(r.example){ const ex=document.createElement("p"); ex.className="w-ex"; ex.textContent=r.example+(r.exampleTrans?`（${r.exampleTrans}）`:""); b.append(ex); }
   const row=document.createElement("div"); row.className="row";
-  const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音を聞く"; say.addEventListener("click",()=>{ if(!speak(r.base||r.word)) cardStatus("err","この端末では読み上げが使えません。"); });
+  const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音を聞く"; say.addEventListener("click",()=>{ const m=speak(r.base||r.word); cardStatus(m?"err":"",m); });
   const add=document.createElement("button"); add.className="btn sm primary"; add.textContent="単語帳に追加";
   add.addEventListener("click",()=>{ addVocab(r,cue); add.disabled=true; add.textContent="追加しました"; });
   if(readVocab().some(v=>v.base===r.base&&v.word===r.word&&v.sentence===cue.text)){ add.disabled=true; add.textContent="単語帳にあります"; }
   row.append(say,add); b.append(row);
 }
 $("#explain-line").addEventListener("click",explainLine);
-$("#speak-line").addEventListener("click",()=>{ if(wordsCue && !speak(wordsCue.text)) cardStatus("err","この端末では読み上げが使えません。"); });
+$("#speak-line").addEventListener("click",()=>{ if(!wordsCue) return; const m=speak(wordsCue.text); if(m){ $("#word-card").hidden=false; $("#word-body").replaceChildren(); } cardStatus(m?"err":"",m); });
 $("#word-close").addEventListener("click",()=>{ $("#word-card").hidden=true; });
 
 /* ---------- vocabulary book ---------- */
@@ -1196,7 +1207,7 @@ function renderVocab(){
     const s=document.createElement("p"); s.className="w-ex"; s.textContent=x.sentence+(x.sentenceTrans?`\n${x.sentenceTrans}`:"");
     const meta=document.createElement("p"); meta.className="note"; meta.textContent=`${x.title||""}　${fmtShort(x.t||0)}`;
     const row=document.createElement("div"); row.className="row";
-    const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音"; say.addEventListener("click",()=>speak(x.base||x.word));
+    const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音"; say.addEventListener("click",()=>{ const m=speak(x.base||x.word); status(m?"err":"",m,"#status-vocab"); });
     const go=document.createElement("button"); go.className="btn sm"; go.textContent="その場面を再生";
     go.addEventListener("click",async()=>{
       if(srcKey()!==x.k){
@@ -1267,7 +1278,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v24";
+const APP_VERSION="v25";
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
