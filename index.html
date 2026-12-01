@@ -65,6 +65,8 @@ textarea{width:100%;min-height:120px;font-family:var(--f-mono);font-size:.8rem;l
 .status.ok{border-color:var(--ok);color:var(--ok)} .status.err{border-color:var(--err);color:var(--err)}
 .bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.bar.busy i{width:30%;animation:barslide 1.4s ease-in-out infinite;transition:none}
+@keyframes barslide{0%{margin-left:-30%}100%{margin-left:100%}}
 details summary{cursor:pointer;font-weight:700}
 details ol{margin:6px 0 0;padding-left:1.3em}
 .key-ok{color:var(--ok);font-weight:700;font-size:.86rem}
@@ -90,7 +92,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .cue time{font-family:var(--f-mono);font-size:.74rem;color:var(--muted);grid-row:span 2;padding-top:3px;font-variant-numeric:tabular-nums}
 .cue .t{font-weight:500} .cue .o{font-size:.8rem;color:var(--muted)}
 .empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:.88rem}
-@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}.bar.busy i{animation:none;width:100%;opacity:.45}}
 .mainact{display:grid;gap:10px}
 .mainact .btn.primary{font-size:1.02rem;padding:12px 16px}
 details.more summary{color:var(--accent);font-weight:500;font-size:.9rem}
@@ -106,7 +108,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v13</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v14</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -165,7 +167,7 @@ details.more[open]{display:grid;gap:10px}
             <button class="btn primary grow" id="make-all">字幕を作る（文字起こし → 翻訳）</button>
             <button class="btn" id="stop" hidden>中止</button>
           </div>
-          <div class="bar" id="bar-main" hidden><i></i></div>
+          <div class="bar" id="bar-main" hidden role="progressbar" aria-label="処理中"><i></i></div>
           <div class="status" id="status-main" hidden></div>
         </div>
       </section>
@@ -181,7 +183,7 @@ details.more[open]{display:grid;gap:10px}
         <h2 id="h-make">文字起こしだけする</h2>
         <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
         <button class="btn" id="transcribe">文字起こしする</button>
-        <div class="bar" id="bar" hidden><i></i></div>
+        <div class="bar" id="bar" hidden role="progressbar" aria-label="処理中"><i></i></div>
         <div class="status" id="status" hidden></div>
       </section>
 
@@ -470,8 +472,8 @@ SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出�
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sayTo=(...els)=>(kind,msg)=>els.forEach(el=>status(kind,msg,el));
 let running=false;
-function setRunning(on){ running=on; $("#stop").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; if(on) $(id+" i").style.width="0"; }); renderAll(); }
-function progress(f){ ["#bar","#bar-main"].forEach(id=>$(id+" i").style.width=(f*100)+"%"); }
+function setRunning(on){ running=on; $("#stop").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; $(id).classList.toggle("busy",on); $(id+" i").style.width=""; }); renderAll(); }
+function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).classList.toggle("busy",!done); $(id+" i").style.width=done?"100%":""; }); }
 $("#stop").addEventListener("click",()=>ctl?.abort());
 async function doTranscribe(say){
   if(!src) return false;
