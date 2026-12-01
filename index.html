@@ -146,8 +146,21 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .chap span{display:grid}
 .list-bar{justify-content:space-between;margin-bottom:8px}
+.seg.pill.tabs{overflow-x:auto;scrollbar-width:none}
+.seg.pill.tabs::-webkit-scrollbar{display:none}
+@media (max-width:420px){ .seg.pill.tabs button{padding-inline:5px;font-size:.8rem} }
+.dict-card textarea{justify-self:stretch;width:100%}
+.dict-top{justify-content:space-between;justify-self:stretch}
+.dict-result{display:grid;gap:8px;justify-self:stretch;border-top:1px solid var(--line);padding-top:12px}
+.dict-line{margin:0;font-size:1.15rem;line-height:1.7;letter-spacing:.02em}
+.dict-line .hit{color:var(--ok)}
+.dict-line .miss{color:var(--err);text-decoration:underline;text-underline-offset:3px}
+.dict-line .extra{color:var(--err);text-decoration:line-through}
 /* study-only tools are hidden in the theater look (data is kept) */
 :root[data-look="theater"] [data-tabbtn="vocab"],
+:root[data-look="theater"] [data-tabbtn="dict"],
+:root[data-look="theater"] #pane-dict,
+:root.dictating #words-wrap,
 :root[data-look="theater"] #pane-vocab,
 :root[data-look="theater"] #words-wrap{display:none!important}
 .quiz-start{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
@@ -387,6 +400,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         <button role="tab" aria-selected="false" data-tabbtn="sum" aria-controls="pane-sum">要約</button>
         <button role="tab" aria-selected="false" data-tabbtn="full" aria-controls="pane-full">全文翻訳</button>
         <button role="tab" aria-selected="false" data-tabbtn="vocab" aria-controls="pane-vocab">単語帳</button>
+        <button role="tab" aria-selected="false" data-tabbtn="dict" aria-controls="pane-dict">聞き取り</button>
       </div>
       <div id="pane-list" class="pane" role="tabpanel" data-pane="list">
         <div class="row list-bar">
@@ -412,6 +426,33 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <div class="status" id="status-full" hidden></div>
           <div class="fulltext" id="full"></div>
           <div class="row"><button class="btn sm" id="full-copy">コピー</button><button class="btn sm" id="full-save">テキストで保存（.txt）</button></div>
+        </div>
+      </div>
+      <div id="pane-dict" class="pane" role="tabpanel" data-pane="dict" hidden>
+        <div class="pane-in">
+          <div id="dict-intro" class="pane-in">
+            <p class="note">字幕を隠して1文ずつ聞き、聞こえた文を書き取る練習です。文の終わりで自動で止まります。答え合わせで、聞き取れた文字と聞き逃した文字を色で示します。ゆっくり聞きたいときは、先に再生速度を0.75×にしてください。</p>
+            <div class="row">
+              <button type="button" class="btn primary" id="dict-start">今の場面から始める</button>
+              <button type="button" class="btn" id="dict-first">最初から</button>
+            </div>
+          </div>
+          <div class="quiz-body dict-card" id="dict-card" hidden>
+            <div class="row dict-top"><span class="lbl" id="dict-pos"></span><button type="button" class="btn sm" id="dict-end">やめる</button></div>
+            <div class="row">
+              <button type="button" class="ibtn" id="dict-prev" aria-label="前の文">◀</button>
+              <button type="button" class="btn primary" id="dict-play">もう一度聞く</button>
+              <button type="button" class="ibtn" id="dict-next" aria-label="次の文">▶</button>
+            </div>
+            <textarea id="dict-input" class="etext" rows="3" placeholder="聞こえた文を書く" aria-label="聞こえた文"></textarea>
+            <div class="row">
+              <button type="button" class="btn primary" id="dict-check">答え合わせ</button>
+              <button type="button" class="btn sm" id="dict-hint">ヒント</button>
+              <span class="note" id="dict-hint-text"></span>
+            </div>
+            <div class="dict-result" id="dict-result" hidden></div>
+          </div>
+          <p class="note" id="dict-stats"></p>
         </div>
       </div>
       <div id="pane-vocab" class="pane" role="tabpanel" data-pane="vocab" hidden>
@@ -638,6 +679,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <li>「単語帳に追加」で保存。「文を解説」で文の組み立て、「文を聞く」「発音を聞く」で読み上げ</li>
           <li>単語帳タブの「テストする」で復習。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
           <li>「CSVで保存」で、暗記アプリなどに取り込めます</li>
+          <li>「聞き取り」タブで、字幕を隠して1文ずつ聞き、書き取って答え合わせができます（聞き取れた文字は緑、聞き逃した文字は赤）</li>
           <li>「Aa」ボタンの「読み方」で、原文の下にローマ字かカタカナの読み方を出せます（「読み方を作る」で動画ごとに作成）</li>
         </ul>
       </details>
@@ -709,7 +751,7 @@ function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.strin
 /* clears everything derived from the subtitles; keepOrig keeps the transcript itself */
 function resetSubs(keepOrig){ if(!keepOrig) orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
 function hasTranslation(code){ return trans.length>0 && transLang===code; }
-function loadSubs(){ editing=false; const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
+function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
   try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
@@ -767,8 +809,9 @@ function tick(){
   const t=curTime()-offset, mode=$("#mode").value;
   const ti=find(trans,t), oi=find(orig,t);
   if(oi>=0 && orig[oi]!==wordsCue) renderWords(orig[oi], ti>=0?trans[ti]:null);
-  const key=mode+"|"+ti+"|"+oi+"|"+$("#cap-read").value; if(key===lastKey) return; lastKey=key;
+  const key=(dictating?"dict":mode)+"|"+ti+"|"+oi+"|"+$("#cap-read").value; if(key===lastKey) return; lastKey=key;
   const cap=$("#cap"); cap.replaceChildren();
+  if(dictating) return; // the answer must not show on the video
   const add=(txt,cls)=>{ if(!txt) return; const s=document.createElement("span"); if(cls) s.className=cls; s.textContent=txt; cap.append(s); };
   if(mode==="t") add(ti>=0?trans[ti].text:(trans.length?"":oi>=0?orig[oi].text:""),"");
   else if(mode==="to"){ add(ti>=0?trans[ti].text:"",""); add(oi>=0?orig[oi].text:"","o"); add(oi>=0?readingFor(orig[oi].text):"","r"); }
@@ -1700,14 +1743,87 @@ $("#look-open").addEventListener("click",()=>{ const d=$("#look-dlg"); try{ d.sh
 $("#look-close").addEventListener("click",()=>{ try{ $("#look-dlg").close(); }catch(e){ $("#look-dlg").removeAttribute("open"); } });
 $("#look-dlg").addEventListener("click",e=>{ if(e.target===$("#look-dlg")) $("#look-close").click(); });
 
+/* ---------- listening practice (dictation), study look only ---------- */
+let dictating=false, dictIdx=-1, segEnd=null, dictTally={n:0,sum:0};
+const normChar=ch=>ch.normalize("NFC").toLowerCase();
+const skipChar=ch=>/[\s\p{P}\p{S}]/u.test(ch);
+/* longest common subsequence over the meaningful characters; returns matched flags for both sides */
+function diffChars(answer, input){
+  const A=[...answer], B=[...input];
+  const ai=A.map((c,i)=>skipChar(c)?-1:i).filter(i=>i>=0), bi=B.map((c,i)=>skipChar(c)?-1:i).filter(i=>i>=0);
+  const n=ai.length, m=bi.length, L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let x=n-1;x>=0;x--) for(let y=m-1;y>=0;y--) L[x][y]= normChar(A[ai[x]])===normChar(B[bi[y]]) ? L[x+1][y+1]+1 : Math.max(L[x+1][y],L[x][y+1]);
+  const okA=new Set(), okB=new Set(); let x=0,y=0;
+  while(x<n&&y<m){ if(normChar(A[ai[x]])===normChar(B[bi[y]])){ okA.add(ai[x]); okB.add(bi[y]); x++; y++; } else if(L[x+1][y]>=L[x][y+1]) x++; else y++; }
+  return {A, B, okA, okB, total:n, hit:okA.size};
+}
+function playSegment(c){ if(!c) return; segEnd=c.end+offset; seek(c.start+offset+0.01); }
+function dictCue(){ return orig[dictIdx]||null; }
+function startDict(fromHere){
+  if(!orig.length) return;
+  let i=0; if(fromHere){ const t=curTime()-offset; i=Math.max(0,orig.findIndex(c=>c.end>t)); if(i<0) i=0; }
+  dictating=true; document.documentElement.classList.add("dictating"); setLoop(false);
+  lastKey=""; tick(); showDict(i);
+}
+function endDict(){
+  dictating=false; segEnd=null; document.documentElement.classList.remove("dictating");
+  $("#dict-card").hidden=true; $("#dict-intro").hidden=false; lastKey=""; tick();
+}
+function showDict(i){
+  dictIdx=Math.min(Math.max(0,i),orig.length-1);
+  $("#dict-intro").hidden=true; $("#dict-card").hidden=false;
+  $("#dict-pos").textContent=`${dictIdx+1} / ${orig.length}文`;
+  $("#dict-input").value=""; $("#dict-result").hidden=true; $("#dict-result").replaceChildren(); $("#dict-hint-text").textContent="";
+  $("#dict-prev").disabled=dictIdx===0; $("#dict-next").disabled=dictIdx>=orig.length-1;
+  playSegment(dictCue());
+}
+function markLine(chars, ok, cls){
+  const p=document.createElement("p"); p.className="dict-line "+cls;
+  chars.forEach((ch,i)=>{ const s=document.createElement("span"); s.textContent=ch;
+    if(!skipChar(ch)) s.className= ok.has(i) ? "hit" : (cls==="ans"?"miss":"extra"); p.append(s); });
+  return p;
+}
+function checkDict(){
+  const c=dictCue(); if(!c) return;
+  const input=$("#dict-input").value.trim();
+  const d=diffChars(c.text,input); const pct=d.total?Math.round(d.hit/d.total*100):0;
+  dictTally.n++; dictTally.sum+=pct;
+  const box=$("#dict-result"); box.replaceChildren(); box.hidden=false;
+  const score=document.createElement("p"); score.className="q-big"; score.textContent=`${pct}%`;
+  const lab1=document.createElement("span"); lab1.className="lbl"; lab1.textContent="正解（緑：聞き取れた　赤：聞き逃した）";
+  box.append(score,lab1,markLine(d.A,d.okA,"ans"));
+  if(input){ const lab2=document.createElement("span"); lab2.className="lbl"; lab2.textContent="あなたの答え（取り消し線：余分）"; box.append(lab2,markLine(d.B,d.okB,"mine")); }
+  const tr=trans.filter(x=>x.start<c.end-0.05&&x.end>c.start+0.05).map(x=>x.text).join(" ");
+  const rd=readingFor(c.text);
+  if(tr||rd){ const n=document.createElement("p"); n.className="note"; n.style.whiteSpace="pre-wrap"; n.textContent=[rd,tr].filter(Boolean).join("\n"); box.append(n); }
+  const row=document.createElement("div"); row.className="row";
+  const again=document.createElement("button"); again.type="button"; again.className="btn"; again.textContent="もう一度聞く"; again.addEventListener("click",()=>playSegment(c));
+  const next=document.createElement("button"); next.type="button"; next.className="btn primary"; next.textContent= dictIdx<orig.length-1 ? "次の文へ" : "最後の文です";
+  next.disabled=dictIdx>=orig.length-1; next.addEventListener("click",()=>showDict(dictIdx+1));
+  row.append(again,next); box.append(row);
+  $("#dict-stats").textContent=`この練習：${dictTally.n}文　平均 ${Math.round(dictTally.sum/dictTally.n)}%`;
+}
+$("#dict-start").addEventListener("click",()=>startDict(true));
+$("#dict-first").addEventListener("click",()=>startDict(false));
+$("#dict-end").addEventListener("click",endDict);
+$("#dict-play").addEventListener("click",()=>playSegment(dictCue()));
+$("#dict-prev").addEventListener("click",()=>showDict(dictIdx-1));
+$("#dict-next").addEventListener("click",()=>showDict(dictIdx+1));
+$("#dict-check").addEventListener("click",checkDict);
+$("#dict-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); checkDict(); } });
+$("#dict-hint").addEventListener("click",()=>{ const c=dictCue(); if(!c) return; const chars=[...c.text]; $("#dict-hint-text").textContent=`ヒント：${chars.slice(0,Math.max(2,Math.ceil(chars.length/5))).join("")}…`; });
+/* stop at the end of the sentence being practised */
+setInterval(()=>{ if(segEnd!==null && src && curTime()>=segEnd){ segEnd=null; pausePlayback(); } },80);
+
 /* ---------- tabs under the video ---------- */
 function setTab(t){
+  if(t!=="dict" && dictating) endDict();
   document.querySelectorAll("[data-tabbtn]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tabbtn===t)));
   document.querySelectorAll("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==t);
   store.set("jp-tab",t);
 }
 document.querySelectorAll("[data-tabbtn]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tabbtn)));
-{ const t=store.get("jp-tab"); const ok=["list","sum","full"].includes(t) || (t==="vocab" && document.documentElement.getAttribute("data-look")!=="theater"); setTab(ok?t:"list"); }
+{ const t=store.get("jp-tab"); const ok=["list","sum","full"].includes(t) || (["vocab","dict"].includes(t) && document.documentElement.getAttribute("data-look")!=="theater"); setTab(ok?t:"list"); }
 
 /* ---------- caption look ---------- */
 const CAP_COLORS={white:"#FFFFFF",yellow:"#FFE45C",cyan:"#8FE3FF"};
@@ -1730,7 +1846,7 @@ function setLook(l){
   if(l==="theater"){ $("#mode").value="t"; $("#cap-bg").value="none"; $("#cap-color").value="white"; }
   else { $("#mode").value="to"; $("#cap-bg").value="dark"; $("#cap-color").value="white"; }
   applyCapStyle(); lastKey=""; tick();
-  if(l==="theater" && store.get("jp-tab")==="vocab") setTab("list");
+  if(l==="theater" && ["vocab","dict"].includes(store.get("jp-tab"))) setTab("list");
 }
 document.querySelectorAll(".looks [data-look]").forEach(b=>b.addEventListener("click",()=>setLook(b.dataset.look)));
 markLook();
@@ -1746,7 +1862,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v35";
+const APP_VERSION="v36";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
