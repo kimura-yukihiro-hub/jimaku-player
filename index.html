@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v6</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v7</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -170,9 +170,10 @@ details ol{margin:6px 0 0;padding-left:1.3em}
           <button class="btn grow" id="tr-studio">字幕スタジオ（Claude）で翻訳</button>
         </div>
         <p class="note">字幕スタジオを使う場合：原文の字幕がコピーされるので、字幕スタジオの「テキストを貼る」に貼って実行し、「字幕をコピー」で戻ってきて下に貼ってください。</p>
-        <textarea id="paste-tr" placeholder="字幕スタジオでコピーした翻訳字幕（SRT）をここに貼る"></textarea>
+        <textarea id="paste-tr" placeholder="字幕スタジオでコピーした翻訳字幕（SRT）をここに貼る。AI Studioで作った原文の字幕を貼って「原文として使う」こともできます"></textarea>
         <div class="row">
           <button class="btn sm" id="use-tr">貼った翻訳字幕を使う</button>
+          <button class="btn sm" id="use-orig">原文として使う</button>
           <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
           <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
         </div>
@@ -533,6 +534,7 @@ function useTranslated(text){
   trans=c; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
 }
 $("#use-tr").addEventListener("click",()=>useTranslated($("#paste-tr").value));
+$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } orig=c; trans=[]; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
 $("#file-tr").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
   if(/\.zip$/i.test(f.name)){ try{ const z=await JSZip.loadAsync(f); const ent=Object.values(z.files).find(x=>/\.(srt|vtt)$/i.test(x.name)); if(!ent) throw 0; useTranslated(await ent.async("string")); }catch(_){ status("err","ZIPの中に字幕ファイルが見つかりませんでした。","#status2"); } }
   else useTranslated(await f.text()); });
