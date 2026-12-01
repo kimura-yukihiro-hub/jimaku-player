@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v5</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v6</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -360,15 +360,24 @@ function geminiError(status, body){
   if(status>=500) return "Gemini側でエラーが起きました（"+status+"）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
   return "Geminiでエラーが起きました（"+status+"）："+msg;
 }
+let lastFallback="";
 /* Interactions API (the current Gemini API surface). input: [{type:"text",text}, {type:"video",uri,mime_type?}] */
 async function gemini(input, {signal}={}){
   const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
-  const body={model:modelId(), input, generation_config:{max_output_tokens:65536}};
-  let r;
-  try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal}); }
-  catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
-  const data=await r.json().catch(()=>null);
-  if(!r.ok) throw {user:geminiError(r.status,data)};
+  // When the chosen model is overloaded (503), fall back once to each of a few other models.
+  const avail=[...$("#model").options].map(o=>o.value);
+  const models=[modelId(), ...["gemini-3.8-flash","gemini-flash-latest","gemini-3.7-flash","gemini-3.5-flash"].filter(m=>avail.includes(m))]
+    .filter((m,i,a)=>m&&a.indexOf(m)===i);
+  let r, data, used;
+  for(const m of models){
+    used=m;
+    try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({model:m, input, generation_config:{max_output_tokens:65536}}),signal}); }
+    catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
+    data=await r.json().catch(()=>null);
+    if(r.status!==503) break;
+  }
+  if(!r.ok) throw {user:geminiError(r.status,data)+(models.length>1?`\n（${models.join("、")} を順に試しました）`:"")};
+  if(used!==modelId()) lastFallback=used;
   const texts=[];
   for(const st of (data?.steps||[])){ if(st?.type!=="model_output") continue; for(const c of (st.content||[])) if(c?.type==="text"&&c.text) texts.push(c.text); }
   if(!texts.length) for(const o of (data?.outputs||[])) if(o?.type==="text"&&o.text) texts.push(o.text);
@@ -453,7 +462,7 @@ $("#transcribe").addEventListener("click",async()=>{
     }
     for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
     trans=[]; saveSubs(); renderAll();
-    status("ok",`文字起こしができました（${orig.length}行）。次に「3 翻訳字幕を作る」に進んでください。`);
+    status("ok",`文字起こしができました（${orig.length}行）。次に「3 翻訳字幕を作る」に進んでください。`+(lastFallback?`\n選んだモデルが混み合っていたため、${lastFallback} を使いました。`:"")); lastFallback="";
   }catch(e){
     if(e?.name==="AbortError") status("","中止しました。");
     else { status("err", e?.user || "予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) $("#settings").open=true; }
