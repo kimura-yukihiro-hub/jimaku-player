@@ -356,7 +356,8 @@ function geminiError(status, body){
   if(status===403) return "このAPIキーでは使えません（権限がありません）。AI Studioで作ったキーか確認してください。";
   if(status===429) return "Geminiの無料枠の上限に達しました。しばらく待ってからやり直すか、設定で別のモデル（Flash など）を選んでください。";
   if(status===404) return "選んだモデルが見つかりません。設定で別のモデルを選んでください。";
-  if(status>=500) return "Gemini側で一時的なエラーが起きました。少し待ってからやり直してください。";
+  if(status===503) return "Geminiが混み合っています（503）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
+  if(status>=500) return "Gemini側でエラーが起きました（"+status+"）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
   return "Geminiでエラーが起きました（"+status+"）："+msg;
 }
 async function gemini(parts, {json=false, signal}={}){
