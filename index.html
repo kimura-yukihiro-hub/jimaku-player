@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>字幕プレーヤー</title>
 <meta name="robots" content="noindex">
+<meta name="description" content="YouTubeや手元の動画を、Geminiで文字起こし・翻訳して字幕付きで再生する">
+<meta name="theme-color" content="#1E4FD0">
+<meta name="apple-mobile-web-app-title" content="字幕プレーヤー">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -86,12 +91,22 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .cue .t{font-weight:500} .cue .o{font-size:.8rem;color:var(--muted)}
 .empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:.88rem}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+.mainact{display:grid;gap:10px}
+.mainact .btn.primary{font-size:1.02rem;padding:12px 16px}
+details.more summary{color:var(--accent);font-weight:500;font-size:.9rem}
+details.more[open]{display:grid;gap:10px}
+@media (max-width:600px){
+  .btn,.btn.sm,select,input[type=text],input[type=password],input[type=url],.seg button{min-height:44px}
+  .btn.sm{min-width:44px}
+  header a{display:inline-block;padding-block:10px}
+  details summary{padding-block:10px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v11</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v12</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -140,6 +155,19 @@ details ol{margin:6px 0 0;padding-left:1.3em}
             <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋</button>
           </div>
         </div>
+        <div class="mainact">
+          <h2><span class="n">2</span>字幕を作る</h2>
+          <div class="row">
+            <label class="lbl" for="target">翻訳先</label>
+            <select id="target"></select>
+          </div>
+          <div class="row">
+            <button class="btn primary grow" id="make-all">字幕を作る（文字起こし → 翻訳）</button>
+            <button class="btn" id="stop" hidden>中止</button>
+          </div>
+          <div class="bar" id="bar-main" hidden><i></i></div>
+          <div class="status" id="status-main" hidden></div>
+        </div>
       </section>
 
       <section class="panel" aria-labelledby="h-list">
@@ -148,24 +176,23 @@ details ol{margin:6px 0 0;padding-left:1.3em}
       </section>
     </div>
 
-    <div class="col">
+    <div class="col" id="side">
       <section class="panel" aria-labelledby="h-make">
-        <h2 id="h-make"><span class="n">2</span>原文の字幕を作る</h2>
+        <h2 id="h-make">文字起こしだけする</h2>
         <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
-        <button class="btn primary" id="transcribe">文字起こしする</button>
+        <button class="btn" id="transcribe">文字起こしする</button>
         <div class="bar" id="bar" hidden><i></i></div>
         <div class="status" id="status" hidden></div>
       </section>
 
       <section class="panel" aria-labelledby="h-tr">
-        <h2 id="h-tr"><span class="n">3</span>翻訳字幕を作る</h2>
+        <h2 id="h-tr">翻訳だけする・字幕を読み込む</h2>
+        <p class="note">翻訳先は、動画の下の「翻訳先」で選んだ言語になります。</p>
         <div class="row">
-          <label class="lbl" for="target">翻訳先</label>
-          <select id="target"></select>
+          <button class="btn grow" id="tr-gemini">Geminiで翻訳する</button>
         </div>
-        <div class="row">
-          <button class="btn primary grow" id="tr-gemini">Geminiで翻訳（このまま）</button>
-        </div>
+        <details class="more">
+        <summary>字幕スタジオ（Claude）で翻訳する・字幕を貼る</summary>
         <div class="row">
           <button class="btn grow" id="tr-studio">字幕スタジオ（Claude）で翻訳</button>
         </div>
@@ -177,6 +204,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
           <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
           <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
         </div>
+        </details>
         <div class="status" id="status2" hidden></div>
         <div class="row">
           <button class="btn sm" id="dl-orig">原文の字幕を保存（.srt）</button>
@@ -189,7 +217,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
           <summary id="h-set">設定（GeminiのAPIキー）</summary>
           <div style="display:grid;gap:10px;margin-top:10px">
             <div class="row">
-              <input id="api-key" type="password" class="grow" placeholder="AIza… で始まるキーを貼る" autocomplete="off">
+              <input id="api-key" type="password" class="grow" placeholder="APIキーを貼る" autocomplete="off">
               <button class="btn sm" id="key-save">保存</button>
               <button class="btn sm" id="key-del">削除</button>
             </div>
@@ -247,12 +275,12 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[]; // cues
+let orig=[], trans=[], transLang=""; // cues
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k) store.set("jp-subs-"+k, JSON.stringify({orig,trans})); }
-function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; } }catch(e){} }
+function saveSubs(){ const k=srcKey(); if(k) store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang})); }
+function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; transLang=""; if(!k) return;
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -346,7 +374,7 @@ function renderList(){
 }
 function renderAll(){ renderList(); lastKey=""; tick();
   $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length;
-  $("#transcribe").disabled=!src; $("#tr-gemini").disabled=$("#tr-studio").disabled=!orig.length; }
+  $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length; }
 
 /* ---------- Gemini ---------- */
 function apiKey(){ return store.get("jp-key")||""; }
@@ -408,8 +436,8 @@ async function listModels(){
 }
 $("#model").addEventListener("change",()=>store.set("jp-model",$("#model").value));
 $("#key-save").addEventListener("click",async()=>{ const k=$("#api-key").value.trim(); if(!k){ $("#key-state").textContent="キーを貼ってから「保存」を押してください。"; return; }
-  store.set("jp-key",k); $("#api-key").value=""; $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; $("#key-state").textContent="確認しています…"; await listModels(); });
-$("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="AIza… で始まるキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); });
+  store.set("jp-key",k); $("#api-key").value=""; $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; $("#key-state").textContent="確認しています…"; if(await listModels() && setPanel.parentElement!==$("#side")) setTimeout(tuckSettings,1500); });
+$("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="APIキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); });
 
 /* local file upload to Gemini File API */
 async function uploadFile(f, onState){
@@ -437,37 +465,55 @@ function tPrompt(a,b,whole){
   return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
 SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
 }
-$("#transcribe").addEventListener("click",async()=>{
-  if(!src) return;
-  if(!apiKey()){ $("#settings").open=true; status("err","先に「設定」でGeminiのAPIキーを保存してください（手順は設定の中にあります）。"); return; }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sayTo=(...els)=>(kind,msg)=>els.forEach(el=>status(kind,msg,el));
+let running=false;
+function setRunning(on){ running=on; $("#stop").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; if(on) $(id+" i").style.width="0"; }); renderAll(); }
+function progress(f){ ["#bar","#bar-main"].forEach(id=>$(id+" i").style.width=(f*100)+"%"); }
+$("#stop").addEventListener("click",()=>ctl?.abort());
+async function doTranscribe(say){
+  if(!src) return false;
+  if(!apiKey()){ showSettings(true); say("err","先に「設定」でGeminiのAPIキーを保存してください（手順は設定の中にあります）。"); return false; }
   let dur=duration();
-  if(!dur){ status("","動画の長さを確認しています…"); await new Promise(r=>setTimeout(r,1500)); dur=duration(); }
-  if(!dur){ status("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return; }
-  const btn=$("#transcribe"); btn.disabled=true; $("#bar").hidden=false; ctl=new AbortController();
-  const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[]; const bar=$("#bar i"); bar.style.width="0";
+  if(!dur){ say("","動画の長さを確認しています…"); await sleep(1500); dur=duration(); }
+  if(!dur){ say("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return false; }
+  const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[];
   try{
     let media;
     if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`,mime_type:"video/mp4"};
-    else{ const u=await uploadFile(src.file,m=>status("",m)); media={type:"video",uri:u.uri,mime_type:u.mime}; }
+    else{ const u=await uploadFile(src.file,m=>say("",m)); media={type:"video",uri:u.uri,mime_type:u.mime}; }
     for(let i=0;i<n;i++){
       const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
-      status("",`文字起こし中… ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）\n1区間に1〜3分ほどかかります。`);
+      say("",`文字起こし中…${n>1?` ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）`:""}\n動画の長さによって、1〜数分かかります。`);
       const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,n===1)},media],{signal:ctl.signal});
       let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
       if(n>1 && i>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5);
       parts.push(...cues);
-      orig=[...parts].sort((x,y)=>x.start-y.start); saveSubs(); renderAll();
-      bar.style.width=((i+1)/n*100)+"%";
-      if(truncated) status("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。続きは処理しますが、この区間の最後が抜けている可能性があります。`);
+      orig=[...parts].sort((x,y)=>x.start-y.start); trans=[]; transLang=""; saveSubs(); renderAll();
+      progress((i+1)/n*0.5);
+      if(truncated) say("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。この区間の最後が抜けている可能性があります。`);
     }
     for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
-    trans=[]; saveSubs(); renderAll();
-    status("ok",`文字起こしができました（${orig.length}行）。次に「3 翻訳字幕を作る」に進んでください。`+(lastFallback?`\n選んだモデルが混み合っていたため、${lastFallback} を使いました。`:"")); lastFallback="";
+    saveSubs(); renderAll();
+    if(!orig.length){ say("err","話し声が見つかりませんでした。"); return false; }
+    say("ok",`文字起こしができました（${orig.length}行）。`+(lastFallback?`\n選んだモデルが混み合っていたため、${lastFallback} を使いました。`:"")); lastFallback="";
+    return true;
   }catch(e){
-    if(e?.name==="AbortError") status("","中止しました。");
-    else { status("err", e?.user || "予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) $("#settings").open=true; }
-  }finally{ btn.disabled=false; $("#bar").hidden=true; }
+    if(e?.name==="AbortError") say("","中止しました。");
+    else { say("err", e?.user || "予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) showSettings(true); }
+    return false;
+  }
+}
+$("#transcribe").addEventListener("click",async()=>{ ctl=new AbortController(); setRunning(true); await doTranscribe(sayTo("#status")); setRunning(false); });
+$("#make-all").addEventListener("click",async()=>{
+  const say=sayTo("#status-main"); ctl=new AbortController(); setRunning(true);
+  try{
+    if(!orig.length && !await doTranscribe(say)) return;
+    const code=$("#target").value;
+    if(trans.length && transLang===code){ say("ok","字幕はできています。動画を再生してください。"); return; }
+    if(await doTranslate(say)) say("ok","字幕ができました。動画を再生すると表示されます。");
+  } finally { setRunning(false); }
 });
 
 /* translation with Gemini */
@@ -504,23 +550,28 @@ ${lines}`;
     for(let q=k;q<=m;q++){ const d=(e-s)*items[q].tx.length/tot; res.push({start:cur,end:cur+d,text:items[q].tx,orig:q===k?o:""}); cur+=d; } k=m+1; }
   return res;
 }
-$("#tr-gemini").addEventListener("click",async()=>{
-  if(!orig.length) return;
+async function doTranslate(say){
+  if(!orig.length) return false;
   const code=$("#target").value; store.set("jp-target",code);
-  const btn=$("#tr-gemini"); btn.disabled=true; ctl=new AbortController();
   const chunks=chunkCues(orig); const parts=[];
   try{
     for(let i=0;i<chunks.length;i++){
-      status("",`翻訳中… ${i+1} / ${chunks.length}`,"#status2");
+      say("",`翻訳中… ${i+1} / ${chunks.length}`);
       const ctx=i>0&&parts[i-1]?parts[i-1].slice(-3).map(s=>s.text).join("\n"):"";
       parts[i]=await translateChunk(chunks[i][0],chunks[i][1],code,ctx,ctl.signal);
       trans=parts.flat().sort((x,y)=>x.start-y.start); renderAll();
+      progress(0.5+(i+1)/chunks.length*0.5);
     }
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    saveSubs(); renderAll(); status("ok","翻訳字幕ができました。動画を再生すると字幕が表示されます。","#status2");
-  }catch(e){ status("err",e?.user||"予期しないエラーが起きました："+(e?.message||e),"#status2"); if(e?.needKey) $("#settings").open=true; }
-  finally{ btn.disabled=false; }
-});
+    transLang=code; saveSubs(); renderAll(); say("ok","翻訳字幕ができました。動画を再生すると字幕が表示されます。");
+    return true;
+  }catch(e){
+    if(e?.name==="AbortError") say("","中止しました。");
+    else { say("err",e?.user||"予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) showSettings(true); }
+    return false;
+  }
+}
+$("#tr-gemini").addEventListener("click",async()=>{ ctl=new AbortController(); setRunning(true); await doTranslate(sayTo("#status2")); setRunning(false); });
 
 /* studio round trip */
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch(e){
@@ -532,10 +583,10 @@ $("#tr-studio").addEventListener("click",async()=>{
 });
 function useTranslated(text){
   const c=parseSrt(text); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; }
-  trans=c; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
+  trans=c; transLang=$("#target").value; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
 }
 $("#use-tr").addEventListener("click",()=>useTranslated($("#paste-tr").value));
-$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } orig=c; trans=[]; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
+$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } orig=c; trans=[]; transLang=""; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
 $("#file-tr").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
   if(/\.zip$/i.test(f.name)){ try{ const z=await JSZip.loadAsync(f); const ent=Object.values(z.files).find(x=>/\.(srt|vtt)$/i.test(x.name)); if(!ent) throw 0; useTranslated(await ent.async("string")); }catch(_){ status("err","ZIPの中に字幕ファイルが見つかりませんでした。","#status2"); } }
   else useTranslated(await f.text()); });
@@ -546,9 +597,14 @@ function download(name,text){ const a=document.createElement("a"); a.href=URL.cr
 $("#dl-orig").addEventListener("click",()=>download(`${baseName()}_原文.srt`,toSrt(orig)));
 $("#dl-tr").addEventListener("click",()=>download(`${baseName()}_${$("#target").value}.srt`,toSrt(trans)));
 
+/* settings placement: on top while no key is saved */
+const setPanel=$("#settings").closest("section");
+function showSettings(scroll){ if(!apiKey()) $(".wrap").insertBefore(setPanel,$(".grid")); $("#settings").open=true; if(scroll) setPanel.scrollIntoView({behavior:"smooth",block:"start"}); }
+function tuckSettings(){ $("#side").append(setPanel); $("#settings").open=false; }
+
 /* init */
 const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
-if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { $("#settings").open=true; $("#key-state").textContent="まだキーが保存されていません。"; }
+if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { showSettings(false); $("#key-state").textContent="まだキーが保存されていません。最初に、ここでGeminiのAPIキーを保存してください。"; }
 const q=new URLSearchParams(location.search).get("v"); const last=q||null;
 if(last){ const id=ytId(last); if(id){ $("#yt-url").value=id; openYt(id); } }
 renderAll();
