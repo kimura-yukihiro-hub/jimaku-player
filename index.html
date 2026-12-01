@@ -16,6 +16,7 @@
 <style>
 /* Layout: viewer on top, subtitle workbench below; single column on phones, two columns on wide screens */
 :root{
+  --warn:#A86200;
   --bg:#ECEEF2; --surface:#FFFFFF; --surface-2:#F5F6F8; --ink:#14171D; --muted:#596170; --line:#D7DBE2;
   --accent:#1E4FD0; --accent-ink:#FFFFFF; --accent-soft:#E2E9FB;
   --ok:#157A3C; --err:#B3261E;
@@ -28,7 +29,7 @@
 }
 @media (prefers-color-scheme: dark){:root{
   --bg:#111318; --surface:#191C22; --surface-2:#20242C; --ink:#E8EAEE; --muted:#9AA2B1; --line:#2E333D;
-  --accent:#7FA2FF; --accent-ink:#0C1330; --accent-soft:#1E2A4A; --ok:#5BC683; --err:#FF8A80; color-scheme:dark }}
+  --accent:#7FA2FF; --accent-ink:#0C1330; --accent-soft:#1E2A4A; --ok:#5BC683; --err:#FF8A80; --warn:#F2B84B; color-scheme:dark }}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -50,7 +51,7 @@ h2 .n{font-family:var(--f-mono);font-size:.72rem;color:var(--accent);border:1px 
 .note{font-size:.8rem;color:var(--muted);margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row > .grow{flex:1;min-width:0}
-input[type=text],input[type=password],input[type=url],select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+input[type=text],input[type=password],input[type=url],input[type=search],select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
 input.grow{width:100%}
 textarea{width:100%;min-height:120px;font-family:var(--f-mono);font-size:.8rem;line-height:1.5;resize:vertical}
 .btn{font:inherit;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -119,18 +120,24 @@ details.adv summary{font-weight:700}
 .chap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
 .chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .chap span{display:grid}
-.hist{display:grid;border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto}
+.hist{display:grid;border:1px solid var(--line);border-radius:8px;max-height:420px;overflow:auto}
 .hist-row{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
 .hist-row:last-child{border-bottom:0}
-.hist-open{flex:1;min-width:0;display:grid;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:4px;border-radius:6px}
+.hist-open{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:4px;border-radius:6px}
+.hist-open .thumb{flex:none;width:96px;aspect-ratio:16/9;border-radius:4px;background:var(--screen);overflow:hidden;display:block}
+.hist-open .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.hist-open .txt{display:grid;min-width:0}
+.btn.icon{min-width:36px;padding-inline:8px}
+.btn.icon.on{color:var(--warn,#B7791F);border-color:currentColor}
+@media (max-width:420px){.hist-open .thumb{width:72px}}
 .hist-open:hover{background:var(--surface-2)}
-.hist-open .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-open .t{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4}
 .hist-open .o{font-size:.78rem;color:var(--muted)}
 .mainact .btn.primary{font-size:1.02rem;padding:12px 16px}
 details.more summary{color:var(--accent);font-weight:500;font-size:.9rem}
 details.more[open]{display:grid;gap:10px}
 @media (max-width:600px){
-  .btn,.btn.sm,select,input[type=text],input[type=password],input[type=url],.seg button{min-height:44px}
+  .btn,.btn.sm,select,input[type=text],input[type=password],input[type=url],input[type=search],.seg button{min-height:44px}
   .btn.sm{min-width:44px}
   header a{display:inline-block;padding-block:10px}
   details summary{padding-block:10px}
@@ -140,7 +147,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v20</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v21</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -272,7 +279,19 @@ details.more[open]{display:grid;gap:10px}
     <div class="col" id="side">
       <section class="panel" aria-labelledby="h-hist">
         <h2 id="h-hist">最近の動画</h2>
+        <div id="hist-tools" class="row" hidden>
+          <input id="hist-q" type="search" class="grow" placeholder="タイトルで探す" aria-label="最近の動画をタイトルで探す" autocomplete="off">
+          <button class="btn sm" id="hist-fav" aria-pressed="false">★ お気に入りだけ</button>
+        </div>
         <div class="hist" id="hist"></div>
+        <details class="more">
+          <summary>まとめて削除</summary>
+          <div class="row" style="margin-top:8px">
+            <button class="btn sm" id="hist-del-old">30日より前を削除</button>
+            <button class="btn sm" id="hist-del-all">お気に入り以外をすべて削除</button>
+          </div>
+          <p class="note">お気に入り（★）は削除されません。削除すると、その動画の字幕・要約・全文翻訳も消えます。</p>
+        </details>
         <div class="status" id="status-hist" hidden></div>
       </section>
 
@@ -424,7 +443,7 @@ $("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f
   if(yt){ try{ yt.pauseVideo(); }catch(_){} }
   src={type:"file",name:f.name,size:f.size,file:f}; loadSubs();
   if(videoUrl) URL.revokeObjectURL(videoUrl); videoUrl=URL.createObjectURL(f);
-  const v=$("#video"); v.src=videoUrl; v.hidden=false; $("#ph").hidden=true;
+  const v=$("#video"); v.src=videoUrl; v.hidden=false; $("#ph").hidden=true; captureThumb(videoUrl, srcKey());
   const fr=document.querySelector("#screen iframe"); if(fr) fr.setAttribute("hidden","");
   $("#file-name").textContent=f.name; renderAll(); });
 document.querySelectorAll("[data-src]").forEach(b=>b.addEventListener("click",()=>{
@@ -761,14 +780,24 @@ document.addEventListener("keydown",e=>{
 });
 
 /* ---------- history of videos with subtitles ---------- */
-let ytTitle="";
+let ytTitle="", pendingThumb=null; // pendingThumb: {k, data} captured from a local video file
+const HIST_MAX=50; // non-favorite entries kept; favorites are never pruned
 function readHist(){ try{ const h=JSON.parse(store.get("jp-history")||"[]"); return Array.isArray(h)?h:[]; }catch(e){ return []; } }
-function writeHist(h){ store.set("jp-history", JSON.stringify(h.slice(0,50))); }
+function writeHist(h){
+  let n=0; const kept=h.filter(x=>x.fav || ++n<=HIST_MAX);
+  for(const x of h) if(!kept.includes(x)) store.del("jp-subs-"+x.k);
+  if(!store.set("jp-history", JSON.stringify(kept))){ // storage full: drop thumbnails of the oldest file entries and retry
+    for(const x of kept.slice().reverse()) if(x.thumb){ delete x.thumb; if(store.set("jp-history", JSON.stringify(kept))) break; }
+  }
+}
 function touchHistory(){
   if(!src || !orig.length) return;
   const k=srcKey(); const old=readHist().find(x=>x.k===k);
   const title = src.type==="yt" ? (ytTitle || old?.title || src.id) : src.name;
-  writeHist([{k, type:src.type, id:src.id||"", name:src.name||"", title, lang:transLang, at:Date.now()}, ...readHist().filter(x=>x.k!==k)]);
+  const thumb = src.type==="file" ? ((pendingThumb?.k===k && pendingThumb.data) || old?.thumb || "") : "";
+  const item={k, type:src.type, id:src.id||"", name:src.name||"", title, lang:transLang, at:Date.now(), fav:!!old?.fav};
+  if(thumb) item.thumb=thumb;
+  writeHist([item, ...readHist().filter(x=>x.k!==k)]);
   renderHistory();
 }
 function grabTitle(){
@@ -776,25 +805,76 @@ function grabTitle(){
   let t=""; try{ t=yt?.getVideoData?.()?.title||""; }catch(e){}
   if(t && t!==ytTitle){ ytTitle=t; const h=readHist(); const it=h.find(x=>x.k===srcKey()); if(it){ it.title=t; writeHist(h); renderHistory(); } }
 }
+/* small still from a local video file, a few seconds in */
+function captureThumb(url,k){
+  const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=url;
+  v.addEventListener("loadedmetadata",()=>{ try{ v.currentTime=Math.min(3,(v.duration||6)/2); }catch(e){} },{once:true});
+  v.addEventListener("seeked",()=>{
+    try{
+      const c=document.createElement("canvas"); c.width=160; c.height=90; const g=c.getContext("2d");
+      const r=Math.min(160/v.videoWidth,90/v.videoHeight)||1, w=v.videoWidth*r, h=v.videoHeight*r;
+      g.fillStyle="#0D0F13"; g.fillRect(0,0,160,90); g.drawImage(v,(160-w)/2,(90-h)/2,w,h);
+      const data=c.toDataURL("image/jpeg",0.6); pendingThumb={k,data};
+      const hh=readHist(); const it=hh.find(x=>x.k===k); if(it){ it.thumb=data; writeHist(hh); renderHistory(); }
+    }catch(e){}
+    v.removeAttribute("src"); v.load();
+  },{once:true});
+}
+function thumbFor(it){
+  if(it.type==="yt" && /^[\w-]{11}$/.test(it.id||"")) return `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg`;
+  if(typeof it.thumb==="string" && it.thumb.startsWith("data:image/jpeg;base64,")) return it.thumb;
+  return "";
+}
+function removeEntries(pred){
+  const h=readHist(); const gone=h.filter(pred);
+  for(const x of gone){ store.del("jp-subs-"+x.k); if(srcKey()===x.k){ orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; } }
+  store.set("jp-history", JSON.stringify(h.filter(x=>!pred(x))));
+  renderAll(); return gone.length;
+}
+let favOnly=false;
 function renderHistory(){
-  const box=$("#hist"); box.replaceChildren(); const h=readHist();
-  if(!h.length){ const d=document.createElement("div"); d.className="empty"; d.textContent="字幕を作った動画が、ここに並びます。"; box.append(d); return; }
+  const box=$("#hist"); box.replaceChildren(); const all=readHist();
+  const q=($("#hist-q")?.value||"").trim().toLowerCase();
+  const h=all.filter(x=>(!favOnly||x.fav) && (!q || String(x.title||x.name||x.id).toLowerCase().includes(q)))
+             .sort((a,b)=>(b.fav?1:0)-(a.fav?1:0) || b.at-a.at);
+  $("#hist-tools").hidden = all.length===0;
+  if(!h.length){ const d=document.createElement("div"); d.className="empty";
+    d.textContent = !all.length ? "字幕を作った動画が、ここに並びます。" : favOnly&&!q ? "お気に入りはまだありません。☆を押すと追加できます。" : "見つかりませんでした。";
+    box.append(d); return; }
   for(const it of h){
     const row=document.createElement("div"); row.className="hist-row";
     const open=document.createElement("button"); open.className="hist-open";
+    const th=document.createElement("span"); th.className="thumb"; const url=thumbFor(it);
+    if(url){ const img=document.createElement("img"); img.src=url; img.alt=""; img.loading="lazy"; img.addEventListener("error",()=>img.remove()); th.append(img); }
+    const txt=document.createElement("span"); txt.className="txt";
     const tt=document.createElement("span"); tt.className="t"; tt.textContent=it.title||it.id||it.name;
     const meta=document.createElement("span"); meta.className="o";
     meta.textContent=[it.type==="yt"?"YouTube":"手元のファイル", it.lang?langName(it.lang):"原文のみ", new Date(it.at).toLocaleDateString("ja-JP")].join("・");
-    open.append(tt,meta);
+    txt.append(tt,meta); open.append(th,txt);
     open.addEventListener("click",()=>{
-      if(it.type==="yt"){ $("#yt-url").value=it.id; document.querySelector('[data-src="yt"]').click(); openYt(it.id); $("#screen").scrollIntoView({behavior:"smooth",block:"center"}); }
+      if(it.type==="yt"){ $("#yt-url").value=it.id; document.querySelector('[data-src="yt"]').click(); openYt(it.id); $("#stage").scrollIntoView({behavior:"smooth",block:"start"}); }
       else status("", `「${it.name}」は、上の「手元の動画ファイル」で同じファイルを選び直すと、保存した字幕が表示されます。`, "#status-hist");
     });
-    const del=document.createElement("button"); del.className="btn sm"; del.textContent="削除"; del.setAttribute("aria-label",`${it.title||it.name}の字幕を削除`);
-    del.addEventListener("click",()=>{ writeHist(readHist().filter(x=>x.k!==it.k)); store.del("jp-subs-"+it.k); if(srcKey()===it.k){ orig=[]; trans=[]; transLang=""; summary=null; fullText=null; } renderAll(); });
-    row.append(open,del); box.append(row);
+    const fav=document.createElement("button"); fav.className="btn sm icon"+(it.fav?" on":""); fav.textContent=it.fav?"★":"☆";
+    fav.setAttribute("aria-pressed",String(!!it.fav)); fav.setAttribute("aria-label",(it.fav?"お気に入りから外す：":"お気に入りに追加：")+(it.title||it.name));
+    fav.addEventListener("click",()=>{ const hh=readHist(); const x=hh.find(y=>y.k===it.k); if(x){ x.fav=!x.fav; store.set("jp-history",JSON.stringify(hh)); renderHistory(); } });
+    const del=document.createElement("button"); del.className="btn sm icon"; del.textContent="✕"; del.setAttribute("aria-label",`削除：${it.title||it.name}`);
+    del.addEventListener("click",()=>{ removeEntries(x=>x.k===it.k); });
+    row.append(open,fav,del); box.append(row);
   }
 }
+$("#hist-q").addEventListener("input",renderHistory);
+$("#hist-fav").addEventListener("click",()=>{ favOnly=!favOnly; $("#hist-fav").setAttribute("aria-pressed",String(favOnly)); renderHistory(); });
+$("#hist-del-old").addEventListener("click",()=>{
+  const limit=Date.now()-30*24*3600*1000; const n=readHist().filter(x=>!x.fav&&x.at<limit).length;
+  if(!n){ status("","30日より前の動画はありません（お気に入りは対象外です）。","#status-hist"); return; }
+  if(!confirm(`30日より前の動画 ${n}本 の字幕を削除します。お気に入りは残ります。よろしいですか？`)) return;
+  status("ok",`${removeEntries(x=>!x.fav&&x.at<limit)}本 削除しました。`,"#status-hist"); });
+$("#hist-del-all").addEventListener("click",()=>{
+  const n=readHist().filter(x=>!x.fav).length;
+  if(!n){ status("","削除できる動画はありません（お気に入りは対象外です）。","#status-hist"); return; }
+  if(!confirm(`お気に入り以外の動画 ${n}本 の字幕を、すべて削除します。よろしいですか？`)) return;
+  status("ok",`${removeEntries(x=>!x.fav)}本 削除しました。`,"#status-hist"); });
 
 /* ---------- summary with Gemini ---------- */
 let summary=null;
@@ -914,7 +994,7 @@ function showSettings(scroll){ if(!apiKey()) $(".wrap").insertBefore(setPanel,$(
 function tuckSettings(){ $("#side").append(setPanel); $("#settings").open=false; }
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v20";
+const APP_VERSION="v21";
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
     const v=(await r.text()).trim(); if(v && v!==APP_VERSION) $("#update").hidden=false; }catch(e){}
