@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>字幕プレーヤー</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: viewer on top, subtitle workbench below; single column on phones, two columns on wide screens */
+:root{
+  --bg:#ECEEF2; --surface:#FFFFFF; --surface-2:#F5F6F8; --ink:#14171D; --muted:#596170; --line:#D7DBE2;
+  --accent:#1E4FD0; --accent-ink:#FFFFFF; --accent-soft:#E2E9FB;
+  --ok:#157A3C; --err:#B3261E;
+  --screen:#0D0F13; --cap-bg:rgba(8,9,12,.78); --cap-ink:#FFFFFF; --cap-orig:#C9CED8;
+  --f-display:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --cap-scale:1;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#111318; --surface:#191C22; --surface-2:#20242C; --ink:#E8EAEE; --muted:#9AA2B1; --line:#2E333D;
+  --accent:#7FA2FF; --accent-ink:#0C1330; --accent-soft:#1E2A4A; --ok:#5BC683; --err:#FF8A80; color-scheme:dark }}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:max(16px,env(safe-area-inset-top,0px)) 40px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;justify-content:space-between}
+h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0}
+h1 .tc{font-family:var(--f-mono);font-size:.75rem;font-weight:500;color:var(--muted);margin-left:.5em}
+header a{font-size:.86rem;color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+h2{font-family:var(--f-display);font-size:1.02rem;margin:0;display:flex;align-items:center;gap:8px}
+h2 .n{font-family:var(--f-mono);font-size:.72rem;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 5px;line-height:1.5}
+.lbl{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.05em}
+.note{font-size:.8rem;color:var(--muted);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row > .grow{flex:1;min-width:0}
+input[type=text],input[type=password],input[type=url],select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+input.grow{width:100%}
+textarea{width:100%;min-height:120px;font-family:var(--f-mono);font-size:.8rem;line-height:1.5;resize:vertical}
+.btn{font:inherit;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sm{font-size:.82rem;padding:6px 10px;font-weight:500}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.86rem;font-weight:500;padding:6px 10px;border-radius:6px;cursor:pointer}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.status{font-size:.86rem;border-radius:8px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);white-space:pre-wrap}
+.status.ok{border-color:var(--ok);color:var(--ok)} .status.err{border-color:var(--err);color:var(--err)}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+details summary{cursor:pointer;font-weight:700}
+details ol{margin:6px 0 0;padding-left:1.3em}
+.key-ok{color:var(--ok);font-weight:700;font-size:.86rem}
+
+.screen{position:relative;background:var(--screen);border-radius:8px;overflow:hidden;aspect-ratio:16/9;width:100%;max-width:100%}
+.screen iframe,.screen video,.screen #yt{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--screen)}
+.screen .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--cap-orig);font-size:.9rem}
+.cap{position:absolute;left:4%;right:4%;bottom:15%;display:grid;justify-items:center;gap:4px;pointer-events:none;text-align:center;z-index:2}
+.cap span{background:var(--cap-bg);color:var(--cap-ink);padding:2px 10px;border-radius:4px;font-weight:500;font-size:calc(clamp(.9rem,2.6vw,1.3rem) * var(--cap-scale));line-height:1.45;white-space:pre-wrap;max-width:100%}
+.cap span.o{color:var(--cap-orig);font-size:calc(clamp(.75rem,2vw,1rem) * var(--cap-scale));font-weight:400}
+.screen.big{position:fixed;inset:0;z-index:50;border-radius:0;aspect-ratio:auto;width:100vw;height:100dvh}
+.screen:fullscreen{aspect-ratio:auto;border-radius:0}
+.exit-big{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));z-index:3;display:none}
+.screen.big .exit-big{display:inline-flex}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.mono{font-family:var(--f-mono);font-size:.8rem;font-variant-numeric:tabular-nums}
+
+.list{display:grid;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;background:transparent;font:inherit;color:inherit;width:100%}
+.cue:last-child{border-bottom:0}
+.cue:hover{background:var(--surface-2)}
+.cue.now{background:var(--accent-soft)}
+.cue time{font-family:var(--f-mono);font-size:.74rem;color:var(--muted);grid-row:span 2;padding-top:3px;font-variant-numeric:tabular-nums}
+.cue .t{font-weight:500} .cue .o{font-size:.8rem;color:var(--muted)}
+.empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:.88rem}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt;</span></h1>
+    <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-video">
+        <h2 id="h-video"><span class="n">1</span>動画を開く</h2>
+        <div class="seg" role="tablist" aria-label="動画の種類">
+          <button role="tab" aria-selected="true" data-src="yt">YouTube</button>
+          <button role="tab" aria-selected="false" data-src="file">手元の動画ファイル</button>
+        </div>
+        <div id="src-yt" class="row">
+          <input id="yt-url" type="url" class="grow" placeholder="YouTubeのURLを貼る" inputmode="url" autocomplete="off">
+          <button class="btn primary" id="yt-load">開く</button>
+        </div>
+        <div id="src-file" class="row" hidden>
+          <label class="btn" for="file-video">動画ファイルを選ぶ</label>
+          <input id="file-video" type="file" accept="video/*,audio/*" hidden>
+          <span class="note" id="file-name"></span>
+        </div>
+
+        <div class="screen" id="screen">
+          <div class="ph" id="ph">YouTubeのURLを貼るか、動画ファイルを選んでください。</div>
+          <div id="yt" hidden></div>
+          <video id="video" playsinline controls hidden></video>
+          <div class="cap" id="cap"></div>
+          <button class="btn sm exit-big" id="exit-big">閉じる</button>
+        </div>
+        <div class="tools">
+          <div class="row">
+            <select id="mode" aria-label="表示する字幕">
+              <option value="t">翻訳字幕</option>
+              <option value="to">翻訳＋原文</option>
+              <option value="o">原文のみ</option>
+              <option value="n">字幕なし</option>
+            </select>
+            <button class="btn sm" id="fs">全画面</button>
+          </div>
+          <div class="row">
+            <span class="note">文字</span>
+            <button class="btn sm" id="size-minus" aria-label="字幕を小さく">A−</button>
+            <button class="btn sm" id="size-plus" aria-label="字幕を大きく">A＋</button>
+            <span class="note">ずれ</span>
+            <button class="btn sm" id="off-minus" aria-label="字幕を0.5秒早く">−</button>
+            <span class="mono" id="off-val">±0.0秒</span>
+            <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-list">
+        <h2 id="h-list">字幕一覧</h2>
+        <div class="list" id="list"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel" aria-labelledby="h-make">
+        <h2 id="h-make"><span class="n">2</span>原文の字幕を作る</h2>
+        <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。長い動画は10分ずつに分けて処理します。</p>
+        <button class="btn primary" id="transcribe">文字起こしする</button>
+        <div class="bar" id="bar" hidden><i></i></div>
+        <div class="status" id="status" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-tr">
+        <h2 id="h-tr"><span class="n">3</span>翻訳字幕を作る</h2>
+        <div class="row">
+          <label class="lbl" for="target">翻訳先</label>
+          <select id="target"></select>
+        </div>
+        <div class="row">
+          <button class="btn primary grow" id="tr-gemini">Geminiで翻訳（このまま）</button>
+        </div>
+        <div class="row">
+          <button class="btn grow" id="tr-studio">字幕スタジオ（Claude）で翻訳</button>
+        </div>
+        <p class="note">字幕スタジオを使う場合：原文の字幕がコピーされるので、字幕スタジオの「テキストを貼る」に貼って実行し、「字幕をコピー」で戻ってきて下に貼ってください。</p>
+        <textarea id="paste-tr" placeholder="字幕スタジオでコピーした翻訳字幕（SRT）をここに貼る"></textarea>
+        <div class="row">
+          <button class="btn sm" id="use-tr">貼った翻訳字幕を使う</button>
+          <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
+          <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
+        </div>
+        <div class="status" id="status2" hidden></div>
+        <div class="row">
+          <button class="btn sm" id="dl-orig">原文の字幕を保存（.srt）</button>
+          <button class="btn sm" id="dl-tr">翻訳字幕を保存（.srt）</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-set">
+        <details id="settings">
+          <summary id="h-set">設定（GeminiのAPIキー）</summary>
+          <div style="display:grid;gap:10px;margin-top:10px">
+            <div class="row">
+              <input id="api-key" type="password" class="grow" placeholder="AIza… で始まるキーを貼る" autocomplete="off">
+              <button class="btn sm" id="key-save">保存</button>
+              <button class="btn sm" id="key-del">削除</button>
+            </div>
+            <div id="key-state" class="note"></div>
+            <div class="row">
+              <label class="lbl" for="model">使うモデル</label>
+              <select id="model"><option value="">（キーを保存すると選べます）</option></select>
+            </div>
+            <ol class="note">
+              <li>aistudio.google.com/apikey を開く（Googleアカウントでログイン）</li>
+              <li>「APIキーを作成」を押し、表示されたキーをコピー</li>
+              <li>上の欄に貼って「保存」</li>
+            </ol>
+            <p class="note">キーはこの端末のブラウザの中だけに保存され、Googleに直接送られます。他の人には見せないでください。無料枠で送った内容は、Googleのサービス改善に使われることがあります。</p>
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const API = "https://generativelanguage.googleapis.com";
+const CHUNK = 600; // seconds per transcription request
+const LANGS = [["日本語","ja"],["English","en"],["中文（简体）","zh-Hans"],["中文（繁體）","zh-Hant"],["한국어","ko"],["Español","es"],["Français","fr"],["Deutsch","de"],["Português","pt"],["Italiano","it"],["Tiếng Việt","vi"],["ภาษาไทย","th"],["Bahasa Indonesia","id"]];
+const CJK = new Set(["ja","zh-Hans","zh-Hant","ko"]);
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+/* ---------- subtitles parsing ---------- */
+function parseTime(s){ s=String(s).trim().replace(",","."); let t=0; for(const p of s.split(":")) t=t*60+Number(p); return t; }
+function fmtSrt(t){ t=Math.max(0,t); const ms=Math.round(t*1000), h=Math.floor(ms/3600000), m=Math.floor(ms%3600000/60000), s=Math.floor(ms%60000/1000), r=ms%1000;
+  return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(r).padStart(3,"0")}`; }
+function fmtShort(t){ t=Math.max(0,Math.floor(t)); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`; }
+const TIMING=/^\s*((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*((?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)/;
+function clean(t){ return String(t).replace(/<[^>]*>/g,"").replace(/\{\\[^}]*\}/g,"").replace(/&nbsp;/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/[ \t]+/g," ").split("\n").map(s=>s.trim()).filter(Boolean).join(" "); }
+function parseSrt(text){
+  const all=String(text).replace(/\r/g,"").split("\n"), cues=[]; let cur=null;
+  for(let k=0;k<all.length;k++){ const line=all[k];
+    if(/^\s*\d+\s*$/.test(line) && k+1<all.length && TIMING.test(all[k+1])) continue;
+    const m=line.match(TIMING);
+    if(m){ cur={start:parseTime(m[1]),end:parseTime(m[2]),text:""}; cues.push(cur); continue; }
+    if(!line.trim()){ cur=null; continue; }
+    if(cur && !/^```/.test(line.trim())) cur.text+=(cur.text?"\n":"")+line;
+  }
+  return cues.map(c=>({start:c.start,end:Math.max(c.end,c.start+0.3),text:clean(c.text)})).filter(c=>c.text);
+}
+function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${fmtSrt(c.end)}\n${c.text}\n`).join("\n"); }
+
+/* ---------- state ---------- */
+let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
+let orig=[], trans=[]; // cues
+let offset=0, scale=1;
+const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
+function saveSubs(){ const k=srcKey(); if(k) store.set("jp-subs-"+k, JSON.stringify({orig,trans})); }
+function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; if(!k) return;
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; } }catch(e){} }
+
+function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
+
+/* ---------- source: YouTube ---------- */
+function ytId(u){ u=String(u||"").trim(); if(/^[\w-]{11}$/.test(u)) return u;
+  try{ const x=new URL(u); if(x.hostname.endsWith("youtu.be")) return x.pathname.slice(1,12);
+    if(x.searchParams.get("v")) return x.searchParams.get("v").slice(0,11);
+    const m=x.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{11})/); if(m) return m[1]; }catch(e){}
+  return null; }
+let yt=null, ytReady=false, ytWaiters=[];
+window.onYouTubeIframeAPIReady=()=>{ ytReady=true; ytWaiters.splice(0).forEach(f=>f()); };
+function loadYtApi(){ return new Promise(res=>{ if(ytReady) return res(); ytWaiters.push(res);
+  if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){ const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; document.head.append(s); } }); }
+async function openYt(id){
+  stopVideo(); src={type:"yt",id}; loadSubs();
+  $("#ph").hidden=true; $("#video").hidden=true;
+  await loadYtApi();
+  if(yt){ yt.loadVideoById ? yt.cueVideoById(id) : null; }
+  else{
+    $("#yt").hidden=false;
+    yt=new YT.Player("yt",{videoId:id,playerVars:{playsinline:1,rel:0,fs:0,cc_load_policy:0,iv_load_policy:3},
+      events:{onError:e=>{ if(e.data===101||e.data===150||e.data===153) status("err","この動画は、ほかのページでの再生が許可されていません。文字起こしと翻訳はできますが、再生はYouTubeのアプリで行ってください。");
+        else if(e.data===100) status("err","動画が見つかりません。URLを確認してください。"); },
+        onStateChange:()=>tick()}});
+  }
+  document.querySelector("#screen iframe")?.removeAttribute("hidden");
+  store.set("jp-last-yt", id);
+  renderAll();
+}
+$("#yt-load").addEventListener("click",()=>{ const id=ytId($("#yt-url").value); if(!id){ status("err","YouTubeのURLとして読み取れませんでした。動画のページのURLをそのまま貼ってください。"); return; } status("",""); openYt(id); });
+$("#yt-url").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#yt-load").click(); });
+
+/* ---------- source: file ---------- */
+let videoUrl=null;
+function stopVideo(){ const v=$("#video"); v.pause(); }
+$("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
+  if(yt){ try{ yt.pauseVideo(); }catch(_){} }
+  src={type:"file",name:f.name,size:f.size,file:f}; loadSubs();
+  if(videoUrl) URL.revokeObjectURL(videoUrl); videoUrl=URL.createObjectURL(f);
+  const v=$("#video"); v.src=videoUrl; v.hidden=false; $("#ph").hidden=true;
+  const fr=document.querySelector("#screen iframe"); if(fr) fr.setAttribute("hidden","");
+  $("#file-name").textContent=f.name; renderAll(); });
+document.querySelectorAll("[data-src]").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-src]").forEach(x=>x.setAttribute("aria-selected",x===b));
+  $("#src-yt").hidden=b.dataset.src!=="yt"; $("#src-file").hidden=b.dataset.src!=="file"; }));
+
+function curTime(){ if(!src) return 0; if(src.type==="yt"){ try{ return yt?.getCurrentTime?.()||0; }catch(e){ return 0; } } return $("#video").currentTime||0; }
+function duration(){ if(!src) return 0; if(src.type==="yt"){ try{ return yt?.getDuration?.()||0; }catch(e){ return 0; } } return $("#video").duration||0; }
+function seek(t){ if(!src) return; if(src.type==="yt"){ try{ yt.seekTo(t,true); yt.playVideo(); }catch(e){} } else { const v=$("#video"); v.currentTime=t; v.play().catch(()=>{}); } }
+
+/* ---------- caption overlay ---------- */
+function find(a,t){ let lo=0,hi=a.length-1,r=-1; while(lo<=hi){ const m=(lo+hi)>>1; if(a[m].start<=t){ r=m; lo=m+1; } else hi=m-1; } return r>=0&&t<a[r].end?r:-1; }
+let lastKey="";
+function tick(){
+  const t=curTime()-offset, mode=$("#mode").value;
+  const ti=find(trans,t), oi=find(orig,t);
+  const key=mode+"|"+ti+"|"+oi; if(key===lastKey) return; lastKey=key;
+  const cap=$("#cap"); cap.replaceChildren();
+  const add=(txt,cls)=>{ if(!txt) return; const s=document.createElement("span"); if(cls) s.className=cls; s.textContent=txt; cap.append(s); };
+  if(mode==="t") add(ti>=0?trans[ti].text:(trans.length?"":oi>=0?orig[oi].text:""),"");
+  else if(mode==="to"){ add(ti>=0?trans[ti].text:"",""); add(oi>=0?orig[oi].text:"","o"); }
+  else if(mode==="o") add(oi>=0?orig[oi].text:"","");
+  document.querySelectorAll(".cue.now").forEach(x=>x.classList.remove("now"));
+  const li=trans.length?ti:oi; const row=document.querySelector(`.cue[data-i="${li}"]`); if(row) row.classList.add("now");
+}
+setInterval(tick,120);
+$("#mode").addEventListener("change",()=>{ lastKey=""; tick(); });
+function setOffset(d){ offset=Math.round((offset+d)*10)/10; $("#off-val").textContent=(offset>0?"+":offset<0?"−":"±")+Math.abs(offset).toFixed(1)+"秒"; lastKey=""; }
+$("#off-minus").addEventListener("click",()=>setOffset(-0.5));
+$("#off-plus").addEventListener("click",()=>setOffset(0.5));
+function setScale(d){ scale=Math.min(2.2,Math.max(.6,Math.round((scale+d)*10)/10)); document.documentElement.style.setProperty("--cap-scale",scale); store.set("jp-scale",String(scale)); }
+$("#size-minus").addEventListener("click",()=>setScale(-0.15)); $("#size-plus").addEventListener("click",()=>setScale(0.15));
+scale=Number(store.get("jp-scale"))||1; document.documentElement.style.setProperty("--cap-scale",scale);
+const screenEl=$("#screen");
+$("#fs").addEventListener("click",async()=>{
+  if(document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); return; }
+  if(screenEl.requestFullscreen){ try{ await screenEl.requestFullscreen(); return; }catch(e){} }
+  screenEl.classList.add("big"); });
+$("#exit-big").addEventListener("click",()=>screenEl.classList.remove("big"));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") screenEl.classList.remove("big"); });
+
+/* ---------- list ---------- */
+function renderList(){
+  const list=$("#list"); list.replaceChildren(); const a=trans.length?trans:orig;
+  if(!a.length){ const d=document.createElement("div"); d.className="empty"; d.textContent=src?"字幕はまだありません。右の「文字起こしする」を押してください。":"動画を開くと、ここに字幕が並びます。"; list.append(d); return; }
+  a.forEach((c,i)=>{ const b=document.createElement("button"); b.className="cue"; b.dataset.i=i;
+    const t=document.createElement("time"); t.textContent=fmtShort(c.start);
+    const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
+    const o=document.createElement("span"); o.className="o"; o.textContent=trans.length?(c.orig||""):"";
+    b.append(t,x,o); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); });
+}
+function renderAll(){ renderList(); lastKey=""; tick();
+  $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length;
+  $("#transcribe").disabled=!src; $("#tr-gemini").disabled=$("#tr-studio").disabled=!orig.length; }
+
+/* ---------- Gemini ---------- */
+function apiKey(){ return store.get("jp-key")||""; }
+function modelId(){ return $("#model").value || store.get("jp-model") || "gemini-2.5-flash"; }
+function geminiError(status, body){
+  const msg=(body&&body.error&&body.error.message)||"";
+  if(status===400 && /API key/i.test(msg)) return "APIキーが正しくありません。設定で貼り直してください。";
+  if(status===403) return "このAPIキーでは使えません（権限がありません）。AI Studioで作ったキーか確認してください。";
+  if(status===429) return "Geminiの無料枠の上限に達しました。しばらく待ってからやり直すか、設定で別のモデル（Flash など）を選んでください。";
+  if(status===404) return "選んだモデルが見つかりません。設定で別のモデルを選んでください。";
+  if(status>=500) return "Gemini側で一時的なエラーが起きました。少し待ってからやり直してください。";
+  return "Geminiでエラーが起きました（"+status+"）："+msg;
+}
+async function gemini(parts, {json=false, signal}={}){
+  const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
+  const body={contents:[{role:"user",parts}],generationConfig:{temperature:0.2,maxOutputTokens:65536}};
+  if(json) body.generationConfig.responseMimeType="application/json";
+  let r;
+  try{ r=await fetch(`${API}/v1beta/models/${encodeURIComponent(modelId())}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal}); }
+  catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
+  const data=await r.json().catch(()=>null);
+  if(!r.ok) throw {user:geminiError(r.status,data)};
+  if(data?.promptFeedback?.blockReason) throw {user:"Geminiがこの動画の処理を断りました（"+data.promptFeedback.blockReason+"）。"};
+  const cand=data?.candidates?.[0];
+  const text=(cand?.content?.parts||[]).filter(p=>!p.thought&&p.text).map(p=>p.text).join("").trim();
+  if(!text) throw {user: cand?.finishReason==="SAFETY"||cand?.finishReason==="RECITATION" ? "Geminiがこの区間の出力を止めました（"+cand.finishReason+"）。" : "Geminiから文字が返ってきませんでした。もう一度試してください。"};
+  return {text, truncated: cand?.finishReason==="MAX_TOKENS"};
+}
+async function listModels(){
+  const key=apiKey(); if(!key) return;
+  try{
+    const r=await fetch(`${API}/v1beta/models?pageSize=200`,{headers:{"x-goog-api-key":key}});
+    const d=await r.json();
+    if(!r.ok){ $("#key-state").textContent=geminiError(r.status,d); return false; }
+    const ms=(d.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent"))
+      .map(m=>m.name.replace(/^models\//,"")).filter(n=>/^gemini-/.test(n)&&!/(embed|image|tts|live|audio|robotics|computer|exp-)/.test(n));
+    const ver=n=>Number((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||0);
+    ms.sort((a,b)=>ver(b)-ver(a)||a.localeCompare(b));
+    const sel=$("#model"); sel.replaceChildren();
+    for(const n of ms){ const o=document.createElement("option"); o.value=n; o.textContent=n; sel.append(o); }
+    const saved=store.get("jp-model");
+    const pick = (saved&&ms.includes(saved)) ? saved : (ms.find(n=>/flash/.test(n)&&!/lite/.test(n))||ms[0]);
+    if(pick) sel.value=pick;
+    $("#key-state").replaceChildren(); const ok=document.createElement("span"); ok.className="key-ok"; ok.textContent="✓ キーは使えます"; $("#key-state").append(ok);
+    return true;
+  }catch(e){ $("#key-state").textContent="Geminiに接続できませんでした。通信状態を確認してください。"; return false; }
+}
+$("#model").addEventListener("change",()=>store.set("jp-model",$("#model").value));
+$("#key-save").addEventListener("click",async()=>{ const k=$("#api-key").value.trim(); if(!k){ $("#key-state").textContent="キーを貼ってから「保存」を押してください。"; return; }
+  store.set("jp-key",k); $("#api-key").value=""; $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; $("#key-state").textContent="確認しています…"; await listModels(); });
+$("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="AIza… で始まるキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); });
+
+/* local file upload to Gemini File API */
+async function uploadFile(f, onState){
+  const key=apiKey(); const mime=f.type||"video/mp4";
+  onState("動画をGeminiに送っています…（大きいファイルは数分かかります）");
+  const start=await fetch(`${API}/upload/v1beta/files`,{method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(f.size),"X-Goog-Upload-Header-Content-Type":mime,"Content-Type":"application/json"},body:JSON.stringify({file:{display_name:f.name.slice(0,100)}})});
+  if(!start.ok) throw {user:geminiError(start.status, await start.json().catch(()=>null))};
+  const up=start.headers.get("x-goog-upload-url");
+  if(!up) throw {user:"このブラウザからは動画ファイルを送れませんでした。PCのChromeで試すか、YouTubeの動画を使ってください。"};
+  const res=await fetch(up,{method:"POST",headers:{"X-Goog-Upload-Command":"upload, finalize","X-Goog-Upload-Offset":"0"},body:f});
+  const info=await res.json().catch(()=>null);
+  if(!res.ok||!info?.file?.name) throw {user:"動画の送信に失敗しました。もう一度試してください。"};
+  let file=info.file;
+  for(let i=0;i<120 && file.state==="PROCESSING";i++){
+    onState("Geminiが動画を準備しています…"); await new Promise(r=>setTimeout(r,5000));
+    const g=await fetch(`${API}/v1beta/${file.name}`,{headers:{"x-goog-api-key":key}}); file=await g.json();
+  }
+  if(file.state!=="ACTIVE") throw {user:"Geminiで動画の準備ができませんでした。別の形式（mp4など）で試してください。"};
+  return {uri:file.uri, mime:file.mimeType||mime};
+}
+
+/* transcription */
+let ctl=null;
+function tPrompt(a,b,whole){
+  return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
+SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、この区間の始まりを 00:00:00,000 とした相対時刻にしてください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
+}
+$("#transcribe").addEventListener("click",async()=>{
+  if(!src) return;
+  if(!apiKey()){ $("#settings").open=true; status("err","先に「設定」でGeminiのAPIキーを保存してください（手順は設定の中にあります）。"); return; }
+  let dur=duration();
+  if(!dur){ status("","動画の長さを確認しています…"); await new Promise(r=>setTimeout(r,1500)); dur=duration(); }
+  if(!dur){ status("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return; }
+  const btn=$("#transcribe"); btn.disabled=true; $("#bar").hidden=false; ctl=new AbortController();
+  const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[]; const bar=$("#bar i"); bar.style.width="0";
+  try{
+    let media;
+    if(src.type==="yt") media={fileData:{fileUri:`https://www.youtube.com/watch?v=${src.id}`}};
+    else{ const u=await uploadFile(src.file,m=>status("",m)); media={fileData:{fileUri:u.uri,mimeType:u.mime}}; }
+    for(let i=0;i<n;i++){
+      const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
+      status("",`文字起こし中… ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）\n1区間に1〜2分ほどかかります。`);
+      const part = n>1 ? {...media, videoMetadata:{startOffset:`${Math.floor(a)}s`,endOffset:`${Math.ceil(b)}s`}} : media;
+      const {text,truncated}=await gemini([part,{text:tPrompt(a,b,n===1)}],{signal:ctl.signal});
+      let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
+      if(n>1 && cues.length){ const absolute = i>0 && cues[0].start >= a-30; if(!absolute) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a})); }
+      cues=cues.filter(c=>c.start<dur+5);
+      parts.push(...cues);
+      orig=[...parts].sort((x,y)=>x.start-y.start); saveSubs(); renderAll();
+      bar.style.width=((i+1)/n*100)+"%";
+      if(truncated) status("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。続きは処理しますが、この区間の最後が抜けている可能性があります。`);
+    }
+    for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
+    trans=[]; saveSubs(); renderAll();
+    status("ok",`文字起こしができました（${orig.length}行）。次に「3 翻訳字幕を作る」に進んでください。`);
+  }catch(e){
+    if(e?.name==="AbortError") status("","中止しました。");
+    else { status("err", e?.user || "予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) $("#settings").open=true; }
+  }finally{ btn.disabled=false; $("#bar").hidden=true; }
+});
+
+/* translation with Gemini */
+function chunkCues(cues,target=60,maxChars=3200){ const out=[]; let i=0;
+  while(i<cues.length){ let j=i,ch=0; while(j<cues.length&&j-i<target&&ch<maxChars){ ch+=cues[j].text.length; j++; }
+    if(j<cues.length&&j-i>4){ const lo=i+Math.max(1,Math.floor((j-i)*.6)); let best=j,sc=-1;
+      for(let k=lo;k<=j;k++){ const c=cues[k-1],gap=cues[k].start-c.end; const s=(/[.!?。！？」』)]$/.test(c.text)?2:0)+Math.min(Math.max(gap,0),2); if(s>sc){sc=s;best=k;} } j=best; }
+    out.push([i,j]); i=j; } return out; }
+const langName=c=>(LANGS.find(l=>l[1]===c)||[c])[0];
+async function translateChunk(a,b,code,ctx,signal){
+  const n=b-a, lines=orig.slice(a,b).map((c,i)=>`${i}: ${c.text}`).join("\n");
+  const rule=CJK.has(code)?"1つの字幕は全角32文字以内":"1つの字幕は半角84文字以内";
+  const prompt=`あなたはプロの映像字幕翻訳者です。以下は動画の文字起こしを番号付きの行で並べたものです。これを「${langName(code)}」の字幕にしてください。原文がすでに${langName(code)}なら、翻訳せずに読みやすく整えるだけにしてください。
+ルール:
+- 断片的な行は文としてまとめて訳す。各字幕は、元になった行番号の範囲 from〜to で示す。
+- すべての行番号 0〜${n-1} を漏れなく順番にカバーする（次の字幕の from は直前の to+1）。
+- ${rule}。長い文は、同じ from〜to のまま複数の字幕に分けて順に並べてよい。改行は入れない。
+- 聞き間違いと思われる語は文脈から自然に補正する。判断できない固有名詞は原文の表記のまま。
+- 話されていない内容を足さない。字幕として自然な口語にする。
+${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さない）:\n${ctx}\n`:""}
+返答は次の形式のJSON配列のみ: [{"from":0,"to":1,"text":"字幕"}]
+
+行:
+${lines}`;
+  const {text}=await gemini([{text:prompt}],{json:true,signal});
+  let arr; try{ arr=JSON.parse(text.replace(/^```(?:json)?|```$/g,"")); }catch(e){ throw {user:"翻訳結果の形式が崩れました。もう一度「Geminiで翻訳」を押してください。"}; }
+  const items=[]; for(const e of (Array.isArray(arr)?arr:[])){ let f=Math.round(Number(e?.from)),t=Math.round(Number(e?.to)); const tx=String(e?.text??"").trim();
+    if(!tx||!Number.isFinite(f)||!Number.isFinite(t)) continue; f=Math.min(Math.max(f,0),n-1); t=Math.min(Math.max(t,f),n-1); items.push({f,t,tx}); }
+  if(!items.length) throw {user:"翻訳結果が空でした。もう一度試してください。"};
+  const res=[]; for(let k=0;k<items.length;){ let m=k; while(m+1<items.length&&items[m+1].f===items[k].f&&items[m+1].t===items[k].t) m++;
+    const s=orig[a+items[k].f].start,e=orig[a+items[k].t].end, o=orig.slice(a+items[k].f,a+items[k].t+1).map(c=>c.text).join(" ");
+    const tot=items.slice(k,m+1).reduce((x,y)=>x+y.tx.length,0)||1; let cur=s;
+    for(let q=k;q<=m;q++){ const d=(e-s)*items[q].tx.length/tot; res.push({start:cur,end:cur+d,text:items[q].tx,orig:q===k?o:""}); cur+=d; } k=m+1; }
+  return res;
+}
+$("#tr-gemini").addEventListener("click",async()=>{
+  if(!orig.length) return;
+  const code=$("#target").value; store.set("jp-target",code);
+  const btn=$("#tr-gemini"); btn.disabled=true; ctl=new AbortController();
+  const chunks=chunkCues(orig); const parts=[];
+  try{
+    for(let i=0;i<chunks.length;i++){
+      status("",`翻訳中… ${i+1} / ${chunks.length}`,"#status2");
+      const ctx=i>0&&parts[i-1]?parts[i-1].slice(-3).map(s=>s.text).join("\n"):"";
+      parts[i]=await translateChunk(chunks[i][0],chunks[i][1],code,ctx,ctl.signal);
+      trans=parts.flat().sort((x,y)=>x.start-y.start); renderAll();
+    }
+    for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
+    saveSubs(); renderAll(); status("ok","翻訳字幕ができました。動画を再生すると字幕が表示されます。","#status2");
+  }catch(e){ status("err",e?.user||"予期しないエラーが起きました："+(e?.message||e),"#status2"); if(e?.needKey) $("#settings").open=true; }
+  finally{ btn.disabled=false; }
+});
+
+/* studio round trip */
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch(e){
+  const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.append(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch(_){} ta.remove(); return ok; } }
+$("#tr-studio").addEventListener("click",async()=>{
+  const ok=await copyText(toSrt(orig));
+  window.open($("#studio-link").href,"_blank","noopener");
+  status(ok?"ok":"err", ok?"原文の字幕をコピーしました。字幕スタジオの「テキストを貼る」に貼って実行し、「字幕をコピー」で戻ってきて下の欄に貼ってください。":"コピーできませんでした。「原文の字幕を保存」でファイルにして、字幕スタジオに入れてください。","#status2");
+});
+function useTranslated(text){
+  const c=parseSrt(text); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; }
+  trans=c; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
+}
+$("#use-tr").addEventListener("click",()=>useTranslated($("#paste-tr").value));
+$("#file-tr").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
+  if(/\.zip$/i.test(f.name)){ try{ const z=await JSZip.loadAsync(f); const ent=Object.values(z.files).find(x=>/\.(srt|vtt)$/i.test(x.name)); if(!ent) throw 0; useTranslated(await ent.async("string")); }catch(_){ status("err","ZIPの中に字幕ファイルが見つかりませんでした。","#status2"); } }
+  else useTranslated(await f.text()); });
+
+/* downloads */
+function baseName(){ return src?(src.type==="yt"?src.id:src.name.replace(/\.[^.]+$/,"")):"video"; }
+function download(name,text){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+text],{type:"application/x-subrip"})); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+$("#dl-orig").addEventListener("click",()=>download(`${baseName()}_原文.srt`,toSrt(orig)));
+$("#dl-tr").addEventListener("click",()=>download(`${baseName()}_${$("#target").value}.srt`,toSrt(trans)));
+
+/* init */
+const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
+if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { $("#settings").open=true; $("#key-state").textContent="まだキーが保存されていません。"; }
+const q=new URLSearchParams(location.search).get("v"); const last=q||null;
+if(last){ $("#yt-url").value=last; openYt(ytId(last)||last); }
+renderAll();
+})();
+</script>
+</body>
+</html>
