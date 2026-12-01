@@ -8,6 +8,10 @@
 <meta name="description" content="YouTubeや手元の動画を、Geminiで文字起こし・翻訳して字幕付きで再生する">
 <meta name="theme-color" content="#F6F7F4" id="theme-color">
 <meta name="apple-mobile-web-app-title" content="字幕プレーヤー">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script>
@@ -67,6 +71,8 @@ dialog#settings{border:1px solid var(--line);border-radius:14px;background:var(-
 dialog#settings::backdrop{background:rgba(0,0,0,.5)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
 .dlg-body{display:grid;gap:10px;padding:16px}
+.sub-set{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.sub-set h3{font-family:var(--f-display);font-size:.95rem;margin:0}
 .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:grid;gap:16px;min-width:0}
@@ -188,7 +194,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v24</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v26</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -409,6 +415,7 @@ details.more[open]{display:grid;gap:10px}
               <div class="row">
                 <button class="btn sm" id="dl-orig">原文の字幕（.srt）</button>
                 <button class="btn sm" id="dl-tr">翻訳字幕（.srt）</button>
+                <button class="btn sm" id="dl-both">翻訳＋原文の2段（.srt）</button>
               </div>
             </div>
           </div>
@@ -445,6 +452,16 @@ details.more[open]{display:grid;gap:10px}
       </ol>
     </details>
     <p class="note">キーはこの端末のブラウザの中だけに保存され、Googleに直接送られます。他の人には見せないでください。無料枠で送った内容は、Googleのサービス改善に使われることがあります。</p>
+    <div class="sub-set">
+      <h3>PCと携帯でデータを移す</h3>
+      <p class="note">作った字幕・最近の動画・単語帳・見た目の設定を、ファイルに書き出して別の端末で読み込めます。APIキーは移しません（移した先で入れてください）。</p>
+      <div class="row">
+        <button type="button" class="btn sm" id="data-export">ファイルに書き出す</button>
+        <label class="btn sm" for="data-import">ファイルを読み込む</label>
+        <input id="data-import" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="status" id="status-data" hidden></div>
+    </div>
     <p class="note mono" id="ver-note"></p>
   </div>
 </dialog>
@@ -585,7 +602,7 @@ function renderList(){
     b.append(t,x,o); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); });
 }
 function renderAll(){ renderList(); lastKey=""; tick();
-  $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length;
+  $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length; $("#dl-both").disabled=!(trans.length&&orig.length);
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
   $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
   $("#full-make").disabled=running||!orig.length; $("#full-copy").disabled=$("#full-save").disabled=!fullText?.text;
@@ -828,6 +845,9 @@ function baseName(){ return src?(src.type==="yt"?src.id:src.name.replace(/\.[^.]
 function download(name,text){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+text],{type:"application/x-subrip"})); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
 $("#dl-orig").addEventListener("click",()=>download(`${baseName()}_原文.srt`,toSrt(orig)));
 $("#dl-tr").addEventListener("click",()=>download(`${baseName()}_${$("#target").value}.srt`,toSrt(trans)));
+$("#dl-both").addEventListener("click",()=>{
+  const both=trans.map(c=>{ const o=orig.filter(x=>x.start<c.end-0.05 && x.end>c.start+0.05).map(x=>x.text).join(" ") || c.orig || ""; return {start:c.start,end:c.end,text:o?`${c.text}\n${o}`:c.text}; });
+  download(`${baseName()}_${$("#target").value}_2段.srt`,toSrt(both)); });
 
 /* ---------- playback helpers: play/pause, previous/next subtitle, repeat one line ---------- */
 const activeCues=()=>trans.length?trans:orig;
@@ -1278,7 +1298,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v25";
+const APP_VERSION="v26";
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -1292,8 +1312,54 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
 if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { firstRun=true; $("#key-state").textContent="まだキーが保存されていません。"; openSettings(); }
 updateGearDot();
-const q=new URLSearchParams(location.search).get("v"); const last=q||null;
-if(last){ const id=ytId(last); if(id){ $("#yt-url").value=id; openYt(id); } }
+/* opened from a link (?v=) or from the share sheet (?url= / ?text= / ?title=) */
+(()=>{
+  const sp=new URLSearchParams(location.search);
+  const cand=[sp.get("v"),sp.get("url"),sp.get("text"),sp.get("title")].filter(Boolean);
+  for(const c of cand){
+    const m=String(c).match(/https?:\/\/[^\s]+/); const id=ytId(m?m[0]:c);
+    if(id){ $("#yt-url").value=id; openYt(id); break; }
+  }
+  if(sp.has("url")||sp.has("text")||sp.has("title")){ try{ history.replaceState(null,"",location.pathname); }catch(e){} }
+})();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ---------- move data between devices ---------- */
+const DATA_SKIP=new Set(["jp-key"]);
+$("#data-export").addEventListener("click",()=>{
+  const data={app:"jimaku-player", version:APP_VERSION, exportedAt:new Date().toISOString(), items:{}};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith("jp-") && !DATA_SKIP.has(k)) data.items[k]=localStorage.getItem(k); } }catch(e){}
+  const n=Object.keys(data.items).filter(k=>k.startsWith("jp-subs-")).length, d=new Date();
+  const name=`字幕プレーヤー_データ_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})); a.download=name;
+  document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  status("ok",`書き出しました（動画${n}本分の字幕、単語帳${readVocab().length}語）。このファイルを別の端末に送って、そちらで「ファイルを読み込む」を押してください。`,"#status-data");
+});
+$("#data-import").addEventListener("change",async e=>{
+  const f=e.target.files[0]; if(!f) return; e.target.value="";
+  let data; try{ data=JSON.parse(await f.text()); }catch(_){ status("err","このファイルは読み込めませんでした。字幕プレーヤーで書き出したファイルを選んでください。","#status-data"); return; }
+  if(data?.app!=="jimaku-player" || typeof data.items!=="object"){ status("err","字幕プレーヤーで書き出したファイルではないようです。","#status-data"); return; }
+  const it=data.items; let subs=0, failed=false;
+  const parse=(v,def)=>{ try{ return JSON.parse(v); }catch(_){ return def; } };
+  // history: merge, newer wins; favorites kept from either side
+  if(it["jp-history"]){
+    const mine=readHist(), theirs=parse(it["jp-history"],[]); const map=new Map(mine.map(x=>[x.k,x]));
+    for(const x of (Array.isArray(theirs)?theirs:[])){ const m=map.get(x.k); if(!m || x.at>m.at) map.set(x.k,{...x,fav:!!(x.fav||m?.fav)}); else if(x.fav) m.fav=true; }
+    store.set("jp-history",JSON.stringify([...map.values()].sort((a,b)=>b.at-a.at)));
+  }
+  // vocabulary: merge by id
+  if(it["jp-vocab"]){
+    const mine=readVocab(), ids=new Set(mine.map(x=>x.id)), theirs=parse(it["jp-vocab"],[]);
+    writeVocab([...mine, ...(Array.isArray(theirs)?theirs:[]).filter(x=>x&&!ids.has(x.id))].sort((a,b)=>b.at-a.at));
+  }
+  // subtitles and preferences: copy what this device does not have yet (subtitles) / take the other side's settings
+  for(const [k,v] of Object.entries(it)){
+    if(k.startsWith("jp-subs-")){ if(!store.get(k)){ if(store.set(k,v)) subs++; else failed=true; } }
+    else if(["jp-look","jp-capstyle","jp-speed","jp-scale","jp-target","jp-tab","jp-model"].includes(k)) store.set(k,v);
+  }
+  status(failed?"err":"ok", failed?`一部を読み込めませんでした（ブラウザの保存容量がいっぱいです）。読み込めた字幕：${subs}本`:`読み込みました（字幕${subs}本、単語帳と最近の動画を統合）。ページを開き直すと、見た目の設定も反映されます。`,"#status-data");
+  loadSubs(); renderAll();
+});
 renderAll();
 })();
 </script>
