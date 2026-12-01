@@ -81,6 +81,12 @@ dialog#settings::backdrop{background:rgba(0,0,0,.5)}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 .sub-set{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .sub-set h3{font-family:var(--f-display);font-size:.95rem;margin:0}
+.guide details{border:1px solid var(--line);border-radius:10px;padding:2px 12px;background:var(--surface-2)}
+.guide details[open]{padding-bottom:10px}
+.guide summary{font-weight:700;font-size:.9rem;padding-block:10px}
+.guide p,.guide ul,.guide ol{margin:4px 0 0;font-size:.86rem;line-height:1.7}
+.guide ul,.guide ol{padding-left:1.2em}
+.guide li+li{margin-top:4px}
 .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:grid;gap:16px;min-width:0}
@@ -224,7 +230,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v30</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v31</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -517,6 +523,73 @@ details.more[open]{display:grid;gap:10px}
         <input id="data-import" type="file" accept=".json,application/json" hidden>
       </div>
       <div class="status" id="status-data" hidden></div>
+    </div>
+    <div class="sub-set guide">
+      <h3>使い方ガイド</h3>
+      <details><summary>1. 基本の使い方</summary>
+        <ol>
+          <li>「動画を開く」に YouTube のURLを貼って「開く」（手元の動画は「手元の動画ファイル」から選ぶ）</li>
+          <li>「翻訳先」を選んで「字幕を作る」を押す。文字起こしから翻訳まで続けて行います（1〜数分。処理中は画面を開いたままに）</li>
+          <li>動画を再生すると、翻訳字幕が重なって表示されます</li>
+        </ol>
+        <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
+      </details>
+      <details><summary>2. 鑑賞モードと学習モード</summary>
+        <p>画面の上の「鑑賞｜学習」で切り替えます。</p>
+        <ul>
+          <li><b>鑑賞</b>：暗い画面で、字幕は翻訳だけ。動画を楽しむとき向け</li>
+          <li><b>学習</b>：明るい画面で、字幕は翻訳＋原文の2段。「単語を調べる」と「単語帳」が使えます</li>
+        </ul>
+      </details>
+      <details><summary>3. 再生の操作</summary>
+        <ul>
+          <li><b>前／次</b>：前後の字幕の場面へ移動</li>
+          <li><b>1文くり返し</b>：今の字幕の部分だけを繰り返し再生</li>
+          <li><b>再生速度</b>：0.5倍〜1.5倍</li>
+          <li><b>全画面</b>：字幕付きのまま画面いっぱいに。携帯は横向きにすると見やすくなります（YouTube の画面の中の全画面ボタンは使わないでください。字幕が消えます）</li>
+          <li><b>キー操作（PC）</b>：スペース＝再生／停止、← →＝前後の字幕、R＝1文くり返し、F＝全画面</li>
+        </ul>
+      </details>
+      <details><summary>4. 字幕の見た目・ずれ</summary>
+        <p>動画の下の「字幕の見た目・ずれ調整」で、文字の色・背景・位置（上／下）・大きさを変えられます。字幕が全体的に早い・遅いときは「ずれ」で0.5秒ずつ調整します。</p>
+      </details>
+      <details><summary>5. 字幕一覧・字幕を直す</summary>
+        <ul>
+          <li>字幕一覧の行を押すと、その場面から再生します。再生中は今の行に自動で移動します</li>
+          <li>「翻訳字幕｜原文」で、一覧に出す字幕を切り替えます</li>
+          <li>「字幕を直す」：文の書き直し（自動保存）、時刻の調整（0.1秒ずつ）、分割（カーソルの位置で分ける）、次とつなげる、Geminiで訳し直す、削除（2回押し）</li>
+        </ul>
+      </details>
+      <details><summary>6. 要約・全文翻訳</summary>
+        <p>動画の下のタブで「要約」「全文翻訳」を開き、「要約を作る」「全文翻訳を作る」を押します。要約の章の時刻を押すと、その場面から再生します。全文翻訳はコピーやテキストファイルでの保存ができます。</p>
+      </details>
+      <details><summary>7. 単語を調べる・単語帳・テスト（学習モード）</summary>
+        <ul>
+          <li>再生すると、動画の下に今の字幕の単語が並びます。押すと、辞書形・読み方・意味・使い方の説明が出ます</li>
+          <li>「単語帳に追加」で保存。「文を解説」で文の組み立て、「文を聞く」「発音を聞く」で読み上げ</li>
+          <li>単語帳タブの「テストする」で復習。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
+          <li>「CSVで保存」で、暗記アプリなどに取り込めます</li>
+        </ul>
+      </details>
+      <details><summary>8. 最近の動画</summary>
+        <p>字幕を作った動画が並び、押すとすぐ開きます。☆でお気に入り（一番上に固定・自動で消えない）、検索、「まとめて削除」ができます。手元の動画ファイルは、同じファイルを選び直すと字幕が出ます。</p>
+      </details>
+      <details><summary>9. 詳しい操作</summary>
+        <p>「詳しい操作」を開くと、文字起こしだけ・翻訳だけのやり直し、字幕スタジオ（Claude）での翻訳、字幕ファイルの読み込み、字幕の保存（原文／翻訳／2段の .srt）ができます。</p>
+      </details>
+      <details><summary>10. PCと携帯でデータを移す</summary>
+        <p>この設定画面の「PCと携帯でデータを移す」で、移す元で「ファイルに書き出す」→ そのファイルを別の端末に送る → 移す先で「ファイルを読み込む」。APIキーは移らないので、移した先で入れてください。</p>
+      </details>
+      <details><summary>11. 困ったとき</summary>
+        <ul>
+          <li><b>「混み合っています」「無料枠の上限」</b>：自動で別のモデルに切り替えます。全部だめなときは少し待つか、1日の上限なら日本時間17時ごろに戻ります。翻訳だけなら「詳しい操作」から字幕スタジオ（Claude）でもできます</li>
+          <li><b>途中で止まった</b>：もう一度「字幕を作る」を押すと、翻訳は続きから再開します</li>
+          <li><b>新しい版</b>：画面の下に「新しい版があります」が出たら「更新する」を押します</li>
+          <li><b>字幕や単語帳が消えた</b>：保存はその端末のブラウザの中です。閲覧データの削除やアイコンの作り直しで消えることがあるので、ときどき「ファイルに書き出す」をしておくと安心です</li>
+          <li><b>読み上げが鳴らない</b>：iPhone はマナーモードを解除。「音声がありません」と出たら、端末の設定で読み上げ音声（韓国語など）を追加します</li>
+          <li><b>埋め込みが禁止された動画</b>：ページ内では再生できませんが、文字起こしと翻訳はできます</li>
+        </ul>
+      </details>
     </div>
     <p class="note mono" id="ver-note"></p>
   </div>
@@ -1519,7 +1592,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v30";
+const APP_VERSION="v31";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
