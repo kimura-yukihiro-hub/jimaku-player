@@ -123,6 +123,9 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .screen .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--cap-orig);font-size:.9rem}
 .cap{position:absolute;left:4%;right:4%;bottom:15%;display:grid;justify-items:center;gap:4px;pointer-events:none;text-align:center;z-index:2}
 .cap span{background:var(--cap-bg);color:var(--cap-ink);padding:2px 10px;border-radius:4px;font-weight:500;font-size:calc(clamp(.9rem,2.6vw,1.3rem) * var(--cap-scale));line-height:1.45;white-space:pre-wrap;max-width:100%}
+.cap span.r{background:var(--cap-bg);color:var(--cap-orig);font-size:calc(clamp(.7rem,1.9vw,.95rem) * var(--cap-scale));font-weight:400;letter-spacing:.02em;padding:1px 8px;border-radius:4px}
+.cue .rd{grid-column:2;font-size:.76rem;color:var(--accent);letter-spacing:.02em}
+:root[data-look="theater"] .cap span.r,:root[data-look="theater"] .cue .rd,:root[data-look="theater"] .study-only{display:none!important}
 .cap span.o{color:var(--cap-orig);font-size:calc(clamp(.75rem,2vw,1rem) * var(--cap-scale));font-weight:400}
 .screen.big{position:fixed;inset:0;z-index:50;border-radius:0;aspect-ratio:auto;width:100vw;height:100dvh}
 .screen:fullscreen{aspect-ratio:auto;border-radius:0}
@@ -230,7 +233,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v31</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v32</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -337,6 +340,15 @@ details.more[open]{display:grid;gap:10px}
               <button class="btn sm" id="size-minus" aria-label="字幕を小さく">A−</button>
               <button class="btn sm" id="size-plus" aria-label="字幕を大きく">A＋</button>
             </div>
+            <label class="lbl study-only" for="cap-read">読み方</label>
+            <div class="row study-only">
+              <select id="cap-read">
+                <option value="none">なし</option>
+                <option value="romaji">ローマ字</option>
+                <option value="kana">カタカナ</option>
+              </select>
+              <button type="button" class="btn sm" id="read-make" hidden>読み方を作る</button>
+            </div>
             <span class="lbl">ずれ</span>
             <div class="row">
               <button class="btn sm" id="off-minus" aria-label="字幕を0.5秒早く">−</button>
@@ -344,6 +356,8 @@ details.more[open]{display:grid;gap:10px}
               <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋</button>
             </div>
           </div>
+          <div class="status study-only" id="status-read" hidden></div>
+          <p class="note study-only" style="margin-top:6px">読み方は学習モードだけで、原文の下に表示されます。実際の発音に近い書き方ですが、あくまで目安です。</p>
         </details>
         <p class="note kbd-help">キー操作：スペース＝再生／停止　← →＝前後の字幕　R＝1文くり返し　F＝全画面</p>
         <div class="mainact">
@@ -569,6 +583,7 @@ details.more[open]{display:grid;gap:10px}
           <li>「単語帳に追加」で保存。「文を解説」で文の組み立て、「文を聞く」「発音を聞く」で読み上げ</li>
           <li>単語帳タブの「テストする」で復習。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
           <li>「CSVで保存」で、暗記アプリなどに取り込めます</li>
+          <li>「字幕の見た目・ずれ調整」の「読み方」で、原文の下にローマ字かカタカナの読み方を出せます（「読み方を作る」で動画ごとに作成）</li>
         </ul>
       </details>
       <details><summary>8. 最近の動画</summary>
@@ -631,12 +646,12 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[], transLang="", trPartial=null; // cues
+let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}; // cues
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText})); touchHistory(); } }
-function loadSubs(){ editing=false; const k=srcKey(); orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; } }catch(e){} }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings})); touchHistory(); } }
+function loadSubs(){ editing=false; const k=srcKey(); orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; setLoop(false); if(!k) return;
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -694,12 +709,12 @@ function tick(){
   const t=curTime()-offset, mode=$("#mode").value;
   const ti=find(trans,t), oi=find(orig,t);
   if(oi>=0 && orig[oi]!==wordsCue) renderWords(orig[oi], ti>=0?trans[ti]:null);
-  const key=mode+"|"+ti+"|"+oi; if(key===lastKey) return; lastKey=key;
+  const key=mode+"|"+ti+"|"+oi+"|"+$("#cap-read").value; if(key===lastKey) return; lastKey=key;
   const cap=$("#cap"); cap.replaceChildren();
   const add=(txt,cls)=>{ if(!txt) return; const s=document.createElement("span"); if(cls) s.className=cls; s.textContent=txt; cap.append(s); };
   if(mode==="t") add(ti>=0?trans[ti].text:(trans.length?"":oi>=0?orig[oi].text:""),"");
-  else if(mode==="to"){ add(ti>=0?trans[ti].text:"",""); add(oi>=0?orig[oi].text:"","o"); }
-  else if(mode==="o") add(oi>=0?orig[oi].text:"","");
+  else if(mode==="to"){ add(ti>=0?trans[ti].text:"",""); add(oi>=0?orig[oi].text:"","o"); add(oi>=0?readingFor(orig[oi].text):"","r"); }
+  else if(mode==="o"){ add(oi>=0?orig[oi].text:"",""); add(oi>=0?readingFor(orig[oi].text):"","r"); }
   document.querySelectorAll(".cue.now").forEach(x=>x.classList.remove("now"));
   const li=listArr()===trans?ti:oi; const row=document.querySelector(`.cue[data-i="${li}"]`);
   if(row){ row.classList.add("now"); if(isPlaying() && !editing){ const L=$("#list"); L.scrollTop=Math.max(0,row.offsetTop-L.clientHeight/3); } }
@@ -748,7 +763,9 @@ function renderList(){
       const t=document.createElement("time"); t.textContent=fmtShort(c.start);
       const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
       const o=document.createElement("span"); o.className="o"; o.textContent=showOrigLine?(c.orig||""):"";
-      b.append(t,x,o); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); return;
+      const rdText = showOrigLine ? orig.filter(x=>x.start<c.end-0.05&&x.end>c.start+0.05).map(x=>readingFor(x.text)).filter(Boolean).join(" ") : readingFor(c.text);
+      const rd=document.createElement("span"); rd.className="rd"; rd.textContent=rdText;
+      b.append(t,x,o); if(rdText) b.append(rd); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); return;
     }
     // editor block
     const box=document.createElement("div"); box.className="cue edit"; box.dataset.i=i;
@@ -832,7 +849,7 @@ function renderAll(){ renderList(); lastKey=""; tick();
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
   $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
   $("#full-make").disabled=running||!orig.length; $("#full-copy").disabled=$("#full-save").disabled=!fullText?.text;
-  renderSummary(); renderFull(); renderHistory(); renderVocab();
+  renderSummary(); renderFull(); renderHistory(); renderVocab(); updateReadUi();
   $("#words-wrap").hidden=!orig.length; if(orig.length && (!wordsCue || !orig.includes(wordsCue))) renderWords(null); }
 
 /* ---------- Gemini ---------- */
@@ -981,7 +998,8 @@ $("#make-all").addEventListener("click",async()=>{
     if(!orig.length && !await doTranscribe(say)) return;
     const code=$("#target").value;
     if(trans.length && transLang===code){ say("ok","字幕はできています。動画を再生してください。"); return; }
-    if(await doTranslate(say)) say("ok",`字幕ができました。動画を再生すると表示されます。\n使ったモデル：${goodModel}`);
+    if(await doTranslate(say)){ say("ok",`字幕ができました。動画を再生すると表示されます。\n使ったモデル：${goodModel}`);
+      if(readStyle() && document.documentElement.getAttribute("data-look")==="study") makeReadings(); }
   } finally { setRunning(false); }
 });
 
@@ -1545,6 +1563,52 @@ function dueLabel(x){
   return `覚えた度 ${"●".repeat(lv)}${"○".repeat(QUIZ_DAYS.length-1-lv)}`+(x.seen? (left>0?`　次の復習：${left}日後`:"　復習の時期です") : "　まだテストしていません");
 }
 
+/* ---------- reading line (romaji / katakana) under the original, study look only ---------- */
+const READ_LABEL={romaji:"ローマ字",kana:"カタカナ"};
+function readStyle(){ const v=$("#cap-read").value; return v==="romaji"||v==="kana"?v:""; }
+function readingFor(text){ const st=readStyle(); return st ? (readings[st]?.[text]||"") : ""; }
+function missingReadings(st){ const m=readings[st]||{}; return [...new Set(orig.map(c=>c.text))].filter(t=>!m[t]); }
+function updateReadUi(){
+  const st=readStyle(); const btn=$("#read-make");
+  if(!st || !orig.length){ btn.hidden=true; status("","", "#status-read"); return; }
+  const miss=missingReadings(st).length;
+  btn.hidden=miss===0; btn.textContent=`${READ_LABEL[st]}の読み方を作る`;
+  if(miss) status("",`この動画の${READ_LABEL[st]}の読み方はまだありません（${miss}行）。「読み方を作る」を押してください。`,"#status-read");
+  else status("","","#status-read");
+}
+let readBusy=false;
+async function makeReadings(){
+  const st=readStyle(); if(!st || readBusy) return;
+  if(!apiKey()){ openSettings(); return; }
+  const todo=missingReadings(st); if(!todo.length){ updateReadUi(); return; }
+  readBusy=true; $("#read-make").disabled=true;
+  readings[st]=readings[st]||{};
+  try{
+    for(let i=0;i<todo.length;i+=50){
+      const part=todo.slice(i,i+50);
+      status("",`読み方を作っています… ${Math.min(i+50,todo.length)} / ${todo.length}行`,"#status-read");
+      const prompt=`次の各行は動画の字幕（原文）です。各行の発音を、日本語話者向けに${st==="kana"?"カタカナ":"ローマ字（韓国語は国語のローマ字表記法、中国語はピンイン）"}で書いてください。
+- 文字の綴りではなく、実際の発音どおりに書く（韓国語は連音化・鼻音化・濃音化などの発音変化を反映する）
+- 単語の区切りは原文に合わせて空白で区切る
+- 数字や記号は読み方に直す。読む必要のない記号は省く
+- 原文がアルファベットだけの行は、そのままの綴りを返す
+返答は、行と同じ数・同じ順番のJSON配列（文字列）のみ: ["読み方","読み方"]
+
+行:
+${part.map((t,k)=>`${k}: ${t}`).join("\n")}`;
+      const {text}=await gemini([{type:"text",text:prompt}],{signal:new AbortController().signal});
+      let arr; try{ arr=JSON.parse(text.slice(text.indexOf("["),text.lastIndexOf("]")+1)); }catch(e){ throw {user:"読み方の形式が崩れました。もう一度「読み方を作る」を押してください（できた分は保存されています）。"}; }
+      part.forEach((t,k)=>{ const r=Array.isArray(arr)?String(arr[k]??"").trim():""; if(r) readings[st][t]=r; });
+      saveSubs(); lastKey=""; tick(); renderList();
+    }
+    status("ok",`${READ_LABEL[st]}の読み方を作りました。\n使ったモデル：${goodModel}`,"#status-read");
+  }catch(e){ status("err",e?.user||"読み方を作れませんでした。もう一度押してください（できた分は保存されています）。","#status-read"); }
+  finally{ readBusy=false; $("#read-make").disabled=false; $("#read-make").hidden=missingReadings(st).length===0; }
+}
+$("#cap-read").value=["romaji","kana"].includes(store.get("jp-read"))?store.get("jp-read"):"none";
+$("#cap-read").addEventListener("change",()=>{ store.set("jp-read",$("#cap-read").value); lastKey=""; tick(); renderList(); updateReadUi(); });
+$("#read-make").addEventListener("click",makeReadings);
+
 /* ---------- tabs under the video ---------- */
 function setTab(t){
   document.querySelectorAll("[data-tabbtn]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tabbtn===t)));
@@ -1592,7 +1656,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v31";
+const APP_VERSION="v32";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
