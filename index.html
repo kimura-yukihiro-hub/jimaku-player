@@ -822,7 +822,7 @@ async function openYt(id){
   else{
     $("#yt").hidden=false;
     yt=new YT.Player("yt",{videoId:id,playerVars:{playsinline:1,rel:0,fs:0,cc_load_policy:0,iv_load_policy:3},
-      events:{onError:e=>{ if(e.data===101||e.data===150||e.data===153) status("err","この動画は、ほかのページでの再生が許可されていません。文字起こしと翻訳はできますが、再生はYouTubeのアプリで行ってください。");
+      events:{onError:e=>{ if(e.data===101||e.data===150||e.data===153) status("err","この動画は、ほかのページでの再生が許可されていません。文字起こしと翻訳はできますが、再生はYouTubeのアプリかサイトで行ってください。");
         else if(e.data===100) status("err","動画が見つかりません。URLを確認してください。"); },
         onStateChange:()=>{ tick(); grabTitle(); }}});
   }
@@ -1020,7 +1020,7 @@ function geminiError(status, body){
 let goodModel="";
 /* Interactions API (the current Gemini API surface). input: [{type:"text",text}, {type:"video",uri,mime_type?}] */
 async function gemini(input, {signal}={}){
-  const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
+  const key=apiKey(); if(!key) throw {user:"GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。", needKey:true};
   // When a model is overloaded (503) or out of free quota (429), try the next one; each model has its own free quota.
   const avail=[...$("#model").options].map(o=>o.value).filter(Boolean); // empty until the model list has loaded
   const fallbacks=["gemini-3.5-flash","gemini-3.8-flash","gemini-flash-latest","gemini-3.7-flash","gemini-3.6-flash","gemini-4-hydrogen","gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-3.1-flash-lite"];
@@ -1040,7 +1040,7 @@ async function gemini(input, {signal}={}){
   for(const st of (data?.steps||[])){ if(st?.type!=="model_output") continue; for(const c of (st.content||[])) if(c?.type==="text"&&c.text) texts.push(c.text); }
   if(!texts.length) for(const o of (data?.outputs||[])) if(o?.type==="text"&&o.text) texts.push(o.text);
   const text=texts.join("").trim();
-  if(!text) throw {user:"Geminiから文字が返ってきませんでした。もう一度試してください。"+(data?.status?`（状態：${data.status}）`:"")};
+  if(!text) throw {user:"Geminiから返事がありませんでした。もう一度試してください。"+(data?.status?`（状態：${data.status}）`:"")};
   return {text, truncated: /max_tokens|incomplete/i.test(String(data?.status||"")+String(data?.stop_reason||""))};
 }
 async function listModels(){
@@ -1127,7 +1127,7 @@ function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).
 $("#stop").addEventListener("click",()=>ctl?.abort());
 async function doTranscribe(say){
   if(!src) return false;
-  if(!apiKey()){ openSettings(); say("err","先に「設定」でGeminiのAPIキーを保存してください（手順は設定の中にあります）。"); return false; }
+  if(!apiKey()){ openSettings(); say("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return false; }
   let dur=duration();
   if(!dur){ say("","動画の長さを確認しています…"); await sleep(1500); dur=duration(); }
   if(!dur){ say("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return false; }
@@ -1159,8 +1159,8 @@ $("#transcribe").addEventListener("click",()=>runJob(doTranscribe,"#status"));
 $("#make-all").addEventListener("click",()=>runJob(async say=>{
     if(!orig.length && !await doTranscribe(say)) return;
     const code=$("#target").value;
-    if(hasTranslation(code)){ say("ok","字幕はできています。動画を再生してください。"); return; }
-    if(await doTranslate(say)){ logEvents({made:1}); say("ok",`字幕ができました。動画を再生すると表示されます。\n使ったモデル：${goodModel}`);
+    if(hasTranslation(code)){ say("ok","字幕はもうできています。再生すると表示されます。"); return; }
+    if(await doTranslate(say)){ logEvents({made:1}); say("ok",`字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
       if(readStyle() && document.documentElement.getAttribute("data-look")==="study") makeReadings(); }
 },"#status-main"));
 
@@ -1188,7 +1188,7 @@ ${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さ�
 行:
 ${lines}`;
   const {text}=await gemini([{type:"text",text:prompt}],{signal});
-  const arr=parseJsonFrom(text,"[","翻訳結果の形式が崩れました。もう一度「Geminiで翻訳」を押してください。");
+  const arr=parseJsonFrom(text,"[","翻訳結果の形式が崩れました。もう一度押すと、続きから翻訳します。");
   const items=[]; for(const e of (Array.isArray(arr)?arr:[])){ let f=Math.round(Number(e?.from)),t=Math.round(Number(e?.to)); const tx=String(e?.text??"").trim();
     if(!tx||!Number.isFinite(f)||!Number.isFinite(t)) continue; f=Math.min(Math.max(f,0),n-1); t=Math.min(Math.max(t,f),n-1); items.push({f,t,tx}); }
   if(!items.length) throw {user:"翻訳結果が空でした。もう一度試してください。"};
@@ -1216,7 +1216,7 @@ async function doTranslate(say){
     }
     trans=parts.flat().sort((x,y)=>x.start-y.start);
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    transLang=code; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。動画を再生すると字幕が表示されます。\n使ったモデル：${goodModel}`);
+    transLang=code; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     const kept=parts.filter(Boolean).length; const more=kept?`\n翻訳済みの部分（${kept} / ${chunks.length}区間）は保存しました。もう一度押すと続きから再開します。`:"";
@@ -1238,7 +1238,7 @@ function useTranslated(text){
   trans=c; transLang=$("#target").value; trPartial=null; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
 }
 $("#use-tr").addEventListener("click",()=>useTranslated($("#paste-tr").value));
-$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } resetSubs(); orig=c; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
+$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に動画を開いてください。","#status2"); return; } resetSubs(); orig=c; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。動画の下の「翻訳字幕を作る」で翻訳できます。`,"#status2"); });
 $("#file-tr").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
   if(/\.zip$/i.test(f.name)){ try{ const z=await JSZip.loadAsync(f); const ent=Object.values(z.files).find(x=>/\.(srt|vtt)$/i.test(x.name)); if(!ent) throw 0; useTranslated(await ent.async("string")); }catch(_){ status("err","ZIPの中に字幕ファイルが見つかりませんでした。","#status2"); } }
   else useTranslated(await f.text()); });
@@ -1403,7 +1403,7 @@ let summary=null;
 function transcriptText(){ return orig.map(c=>`[${fmtShort(c.start)}] ${c.text}`).join("\n"); }
 async function doSummary(say){
   if(!orig.length) return false;
-  if(!apiKey()){ openSettings(); say("err","先に「設定」でGeminiのAPIキーを保存してください。"); return false; }
+  if(!apiKey()){ openSettings(); say("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return false; }
   const code=$("#target").value;
   const prompt=`以下は動画の文字起こしです（自動で作ったもので、誤りを含む場合があります。文脈から正しく解釈してください）。内容を「${langName(code)}」で要約してください。
 - 文字起こしにないことは書かない。
@@ -1449,7 +1449,7 @@ function textPieces(size=6000){ const out=[]; let cur="";
   if(cur) out.push(cur); return out; }
 async function doFull(say){
   if(!orig.length) return false;
-  if(!apiKey()){ openSettings(); say("err","先に「設定」でGeminiのAPIキーを保存してください。"); return false; }
+  if(!apiKey()){ openSettings(); say("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return false; }
   const code=$("#target").value; const pieces=textPieces(); const done=[];
   try{
     for(let i=0;i<pieces.length;i++){
@@ -1544,7 +1544,7 @@ async function lookupWord(word){
   const cue=wordsCue; if(!cue) return; pausePlayback();
   const code=$("#target").value, key=code+"|"+word+"|"+cue.text;
   $("#word-card").hidden=false; $("#word-body").replaceChildren(); cardStatus("",`「${word}」を調べています…`);
-  if(!apiKey()){ cardStatus("err","先に右上の歯車から、GeminiのAPIキーを保存してください。"); return; }
+  if(!apiKey()){ cardStatus("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return; }
   try{
     let r=lookCache.get(key);
     if(!r){
@@ -1567,7 +1567,7 @@ async function explainLine(){
   const cue=wordsCue; if(!cue) return; pausePlayback();
   const code=$("#target").value;
   $("#word-card").hidden=false; $("#word-body").replaceChildren(); cardStatus("","文を解説しています…");
-  if(!apiKey()){ cardStatus("err","先に右上の歯車から、GeminiのAPIキーを保存してください。"); return; }
+  if(!apiKey()){ cardStatus("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return; }
   try{
     const prompt=`語学学習者のために、次の文を「${langName(code)}」で解説してください。
 文: ${cue.text}
@@ -1670,7 +1670,7 @@ function quizPool(){
 }
 function startQuiz(dir){
   const {due,all}=quizPool();
-  if(!all.length){ status("","単語帳に単語がないので、テストできません。先に単語を追加してください。","#status-vocab"); return; }
+  if(!all.length){ status("","単語帳がまだ空です。動画の下の単語を押して「単語帳に追加」すると、テストできるようになります。","#status-vocab"); return; }
   const pick=(due.length?due:all.slice().sort((a,b)=>(a.due||0)-(b.due||0))).slice(0,10).map(x=>x.id);
   quiz={items:pick, i:0, shown:false, dir, right:0, wrong:0, early:!due.length};
   $("#quiz").hidden=false; $("#vocab-main").hidden=true; renderQuiz();
@@ -2005,7 +2005,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v37";
+const APP_VERSION="v38";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
