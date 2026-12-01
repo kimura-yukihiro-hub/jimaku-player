@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v9</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v10</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -211,7 +211,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
 <script>
 (() => {
 const $ = s => document.querySelector(s);
@@ -550,7 +550,7 @@ $("#dl-tr").addEventListener("click",()=>download(`${baseName()}_${$("#target").
 const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
 if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { $("#settings").open=true; $("#key-state").textContent="まだキーが保存されていません。"; }
 const q=new URLSearchParams(location.search).get("v"); const last=q||null;
-if(last){ $("#yt-url").value=last; openYt(ytId(last)||last); }
+if(last){ const id=ytId(last); if(id){ $("#yt-url").value=id; openYt(id); } }
 renderAll();
 })();
 </script>
