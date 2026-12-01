@@ -300,7 +300,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v33</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v34</span></h1>
     <div class="hdr-right">
       <div class="seg pill looks" role="group" aria-label="見た目">
         <button type="button" data-look="theater" aria-pressed="false">鑑賞</button>
@@ -738,7 +738,7 @@ let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
 function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings})); touchHistory(); } }
 function loadSubs(){ editing=false; const k=srcKey(); orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; } }catch(e){} }
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -753,7 +753,7 @@ window.onYouTubeIframeAPIReady=()=>{ ytReady=true; ytWaiters.splice(0).forEach(f
 function loadYtApi(){ return new Promise(res=>{ if(ytReady) return res(); ytWaiters.push(res);
   if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){ const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; document.head.append(s); } }); }
 async function openYt(id){
-  stopVideo(); src={type:"yt",id}; ytTitle=""; loadSubs(); srcExpanded=false; makeOpen=false; renderSrc();
+  stopVideo(); src={type:"yt",id}; ytTitle=""; loadSubs(); srcExpanded=false; makeOpen=false; renderAll();
   $("#ph").hidden=true; $("#video").hidden=true;
   await loadYtApi();
   if(yt){ yt.loadVideoById ? yt.cueVideoById(id) : null; }
@@ -768,13 +768,13 @@ async function openYt(id){
   store.set("jp-last-yt", id);
   renderAll();
 }
-$("#yt-load").addEventListener("click",()=>{ const id=ytId($("#yt-url").value); if(!id){ status("err","YouTubeのURLとして読み取れませんでした。動画のページのURLをそのまま貼ってください。"); return; } status("",""); openYt(id); });
+$("#yt-load").addEventListener("click",()=>{ if(busyGuard()) return; const id=ytId($("#yt-url").value); if(!id){ status("err","YouTubeのURLとして読み取れませんでした。動画のページのURLをそのまま貼ってください。"); return; } status("",""); openYt(id); });
 $("#yt-url").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#yt-load").click(); });
 
 /* ---------- source: file ---------- */
 let videoUrl=null;
 function stopVideo(){ const v=$("#video"); v.pause(); }
-$("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
+$("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; e.target.value=""; if(busyGuard()) return;
   if(yt){ try{ yt.pauseVideo(); }catch(_){} }
   src={type:"file",name:f.name,size:f.size,file:f}; loadSubs(); srcExpanded=false; makeOpen=false; renderSrc();
   if(videoUrl) URL.revokeObjectURL(videoUrl); videoUrl=URL.createObjectURL(f);
@@ -864,7 +864,7 @@ function renderList(){
       const v=document.createElement("span"); v.className="mono"; v.textContent=fmtEdit(c[key]);
       const plus=document.createElement("button"); plus.type="button"; plus.className="btn sm"; plus.textContent="+0.1"; plus.setAttribute("aria-label",`${label}を0.1秒遅く`);
       const nudge=d=>{ let n=Math.round((c[key]+d)*10)/10; if(key==="start") n=Math.min(Math.max(0,n),c.end-0.2); else n=Math.max(n,c.start+0.2);
-        c[key]=n; v.textContent=fmtEdit(n); a.sort((x,y)=>x.start-y.start); lastKey=""; saveSoon(); };
+        c[key]=n; v.textContent=fmtEdit(n); const before=a.indexOf(c); a.sort((x,y)=>x.start-y.start); lastKey=""; saveSoon(); if(a.indexOf(c)!==before) renderList(); };
       minus.addEventListener("click",()=>nudge(-0.1)); plus.addEventListener("click",()=>nudge(0.1));
       g.append(l,minus,v,plus); return g;
     };
@@ -941,7 +941,7 @@ function renderAll(){ renderList(); lastKey=""; tick();
 
 /* ---------- Gemini ---------- */
 function apiKey(){ return store.get("jp-key")||""; }
-function modelId(){ return $("#model").value || store.get("jp-model") || "gemini-2.5-flash"; }
+function modelId(){ return $("#model").value || store.get("jp-model") || "gemini-flash-latest"; }
 function geminiError(status, body){
   const msg=(body&&body.error&&body.error.message)||"";
   if(status===400 && /API key/i.test(msg)) return "APIキーが正しくありません。設定で貼り直してください。";
@@ -957,9 +957,9 @@ let lastFallback="", goodModel="";
 async function gemini(input, {signal}={}){
   const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
   // When a model is overloaded (503) or out of free quota (429), try the next one; each model has its own free quota.
-  const avail=[...$("#model").options].map(o=>o.value);
+  const avail=[...$("#model").options].map(o=>o.value).filter(Boolean); // empty until the model list has loaded
   const fallbacks=["gemini-3.5-flash","gemini-3.8-flash","gemini-flash-latest","gemini-3.7-flash","gemini-3.6-flash","gemini-4-hydrogen","gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-3.1-flash-lite"];
-  const models=[goodModel, modelId(), ...fallbacks.filter(m=>avail.includes(m))]
+  const models=[goodModel, modelId(), ...fallbacks.filter(m=>!avail.length || avail.includes(m))]
     .filter((m,i,a)=>m&&a.indexOf(m)===i);
   let r, data, used;
   for(const m of models){
@@ -1005,20 +1005,21 @@ $("#key-save").addEventListener("click",async()=>{ const k=$("#api-key").value.t
 $("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="APIキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); updateGearDot(); });
 
 /* local file upload to Gemini File API */
-async function uploadFile(f, onState){
+async function uploadFile(f, onState, signal){
   const key=apiKey(); const mime=f.type||"video/mp4";
+  const net=async(u,o)=>{ try{ return await fetch(u,{...o,signal}); }catch(e){ if(e.name==="AbortError") throw e; throw {user:"動画を送る途中で通信が切れました。通信状態を確認して、もう一度試してください。"}; } };
   onState("動画をGeminiに送っています…（大きいファイルは数分かかります）");
-  const start=await fetch(`${API}/upload/v1beta/files`,{method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(f.size),"X-Goog-Upload-Header-Content-Type":mime,"Content-Type":"application/json"},body:JSON.stringify({file:{display_name:f.name.slice(0,100)}})});
+  const start=await net(`${API}/upload/v1beta/files`,{method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(f.size),"X-Goog-Upload-Header-Content-Type":mime,"Content-Type":"application/json"},body:JSON.stringify({file:{display_name:f.name.slice(0,100)}})});
   if(!start.ok) throw {user:geminiError(start.status, await start.json().catch(()=>null))};
   const up=start.headers.get("x-goog-upload-url");
   if(!up) throw {user:"このブラウザからは動画ファイルを送れませんでした。PCのChromeで試すか、YouTubeの動画を使ってください。"};
-  const res=await fetch(up,{method:"POST",headers:{"X-Goog-Upload-Command":"upload, finalize","X-Goog-Upload-Offset":"0"},body:f});
+  const res=await net(up,{method:"POST",headers:{"X-Goog-Upload-Command":"upload, finalize","X-Goog-Upload-Offset":"0"},body:f});
   const info=await res.json().catch(()=>null);
   if(!res.ok||!info?.file?.name) throw {user:"動画の送信に失敗しました。もう一度試してください。"};
   let file=info.file;
   for(let i=0;i<120 && file.state==="PROCESSING";i++){
-    onState("Geminiが動画を準備しています…"); await new Promise(r=>setTimeout(r,5000));
-    const g=await fetch(`${API}/v1beta/${file.name}`,{headers:{"x-goog-api-key":key}}); file=await g.json();
+    onState("Geminiが動画を準備しています…"); await sleep(5000); if(signal?.aborted) throw new DOMException("aborted","AbortError");
+    const g=await net(`${API}/v1beta/${file.name}`,{headers:{"x-goog-api-key":key}}); file=await g.json().catch(()=>({}));
   }
   if(file.state!=="ACTIVE") throw {user:"Geminiで動画の準備ができませんでした。別の形式（mp4など）で試してください。"};
   return {uri:file.uri, mime:file.mimeType||mime};
@@ -1031,6 +1032,13 @@ function tPrompt(a,b,whole){
 SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* results are saved to the open video, so switching videos mid-job would mix them up */
+function busyGuard(el){
+  if(!(running || readBusy)) return false;
+  const msg="字幕を作っている最中は、別の動画に切り替えられません。終わるまで待つか、「中止」を押してから切り替えてください。";
+  status("err",msg,el||(src?"#status-main":"#status")); if(!src||el) status("err",msg,"#status-main");
+  return true;
+}
 const sayTo=(...els)=>(kind,msg)=>els.forEach(el=>status(kind,msg,el));
 let running=false;
 let wakeLock=null;
@@ -1054,7 +1062,7 @@ async function doTranscribe(say){
   try{
     let media;
     if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`,mime_type:"video/mp4"};
-    else{ const u=await uploadFile(src.file,m=>say("",m)); media={type:"video",uri:u.uri,mime_type:u.mime}; }
+    else{ const u=await uploadFile(src.file,m=>say("",m),ctl.signal); media={type:"video",uri:u.uri,mime_type:u.mime}; }
     for(let i=0;i<n;i++){
       const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
       say("",`文字起こし中…${n>1?` ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）`:""}\n動画の長さによって、1〜数分かかります。`);
@@ -1063,13 +1071,13 @@ async function doTranscribe(say){
       if(n>1 && i>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5);
       parts.push(...cues);
-      orig=[...parts].sort((x,y)=>x.start-y.start); trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; saveSubs(); renderAll();
       progress((i+1)/n*0.5);
       if(truncated) say("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。この区間の最後が抜けている可能性があります。`);
     }
-    for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
-    saveSubs(); renderAll();
-    if(!orig.length){ say("err","話し声が見つかりませんでした。"); return false; }
+    const fresh=[...parts].sort((x,y)=>x.start-y.start);
+    for(let i=0;i<fresh.length-1;i++) if(fresh[i].end>fresh[i+1].start) fresh[i].end=fresh[i+1].start;
+    if(!fresh.length){ say("err","話し声が見つかりませんでした。今までの字幕はそのまま残しています。"); return false; }
+    orig=fresh; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; saveSubs(); renderAll();
     say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
@@ -1292,6 +1300,7 @@ function renderHistory(){
     meta.textContent=[it.type==="yt"?"YouTube":"手元のファイル", it.lang?langName(it.lang):"原文のみ", new Date(it.at).toLocaleDateString("ja-JP")].join("・");
     txt.append(tt,meta); open.append(th,txt);
     open.addEventListener("click",()=>{
+      if(busyGuard("#status-hist")) return;
       if(it.type==="yt"){ $("#yt-url").value=it.id; document.querySelector('[data-src="yt"]').click(); openYt(it.id); $("#stage").scrollIntoView({behavior:"smooth",block:"start"}); }
       else status("", `「${it.name}」は、上の「手元の動画ファイル」で同じファイルを選び直すと、保存した字幕が表示されます。`, "#status-hist");
     });
@@ -1299,7 +1308,13 @@ function renderHistory(){
     fav.setAttribute("aria-pressed",String(!!it.fav)); fav.setAttribute("aria-label",(it.fav?"お気に入りから外す：":"お気に入りに追加：")+(it.title||it.name));
     fav.addEventListener("click",()=>{ const hh=readHist(); const x=hh.find(y=>y.k===it.k); if(x){ x.fav=!x.fav; store.set("jp-history",JSON.stringify(hh)); renderHistory(); } });
     const del=document.createElement("button"); del.className="btn sm icon"; del.textContent="✕"; del.setAttribute("aria-label",`削除：${it.title||it.name}`);
-    del.addEventListener("click",()=>{ removeEntries(x=>x.k===it.k); });
+    let armed=false;
+    del.addEventListener("click",()=>{
+      if(!armed){ armed=true; del.textContent="削除？"; del.classList.add("danger"); del.setAttribute("aria-label",`もう一度押すと削除：${it.title||it.name}`);
+        setTimeout(()=>{ armed=false; del.textContent="✕"; del.classList.remove("danger"); },3000); return; }
+      if(busyGuard("#status-hist")) return;
+      removeEntries(x=>x.k===it.k);
+    });
     row.append(open,fav,del); box.append(row);
   }
 }
@@ -1765,7 +1780,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v33";
+const APP_VERSION="v34";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
