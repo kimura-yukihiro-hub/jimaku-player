@@ -108,7 +108,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v14</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v15</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -501,7 +501,7 @@ async function doTranscribe(say){
     for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
     saveSubs(); renderAll();
     if(!orig.length){ say("err","話し声が見つかりませんでした。"); return false; }
-    say("ok",`文字起こしができました（${orig.length}行）。`+(lastFallback?`\n選んだモデルが使えなかったため、${lastFallback} を使いました。`:"")); lastFallback="";
+    say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     if(e?.name==="AbortError") say("","中止しました。");
@@ -516,7 +516,7 @@ $("#make-all").addEventListener("click",async()=>{
     if(!orig.length && !await doTranscribe(say)) return;
     const code=$("#target").value;
     if(trans.length && transLang===code){ say("ok","字幕はできています。動画を再生してください。"); return; }
-    if(await doTranslate(say)) say("ok","字幕ができました。動画を再生すると表示されます。");
+    if(await doTranslate(say)) say("ok",`字幕ができました。動画を再生すると表示されます。\n使ったモデル：${goodModel}`);
   } finally { setRunning(false); }
 });
 
@@ -567,7 +567,7 @@ async function doTranslate(say){
       progress(0.5+(i+1)/chunks.length*0.5);
     }
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    transLang=code; saveSubs(); renderAll(); say("ok","翻訳字幕ができました。動画を再生すると字幕が表示されます。");
+    transLang=code; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。動画を再生すると字幕が表示されます。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     if(e?.name==="AbortError") say("","中止しました。");
