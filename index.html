@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v10</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v11</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -151,7 +151,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
     <div class="col">
       <section class="panel" aria-labelledby="h-make">
         <h2 id="h-make"><span class="n">2</span>原文の字幕を作る</h2>
-        <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。長い動画は30分ずつに分けて処理します。</p>
+        <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
         <button class="btn primary" id="transcribe">文字起こしする</button>
         <div class="bar" id="bar" hidden><i></i></div>
         <div class="status" id="status" hidden></div>
@@ -216,7 +216,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 (() => {
 const $ = s => document.querySelector(s);
 const API = "https://generativelanguage.googleapis.com";
-const CHUNK = 1800; // seconds per transcription request
+const CHUNK = 5400; // seconds per request; every request sends the whole video, so fewer, longer requests use less quota
 const LANGS = [["日本語","ja"],["English","en"],["中文（简体）","zh-Hans"],["中文（繁體）","zh-Hant"],["한국어","ko"],["Español","es"],["Français","fr"],["Deutsch","de"],["Português","pt"],["Italiano","it"],["Tiếng Việt","vi"],["ภาษาไทย","th"],["Bahasa Indonesia","id"]];
 const CJK = new Set(["ja","zh-Hans","zh-Hant","ko"]);
 const store = {
