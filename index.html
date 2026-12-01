@@ -56,6 +56,17 @@ header a{font-size:.86rem;color:var(--accent)}
 .looks button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.84rem;font-weight:700;padding:5px 14px;border-radius:999px;cursor:pointer;min-height:36px}
 .looks button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .hdr-right{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px}
+header .hdr-right{grid-column:1/-1}
+@media (min-width:700px){ header{grid-template-columns:minmax(0,1fr) auto auto} header .hdr-right{grid-column:auto;grid-row:1;grid-column-start:2} header .gear{grid-column-start:3} }
+.gear{position:relative;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.gear:hover{background:var(--surface-2)}
+@media (max-width:480px){ h1 .tc{display:none} }
+.gear .dot{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--err);border:2px solid var(--surface)}
+dialog#settings{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 48px)}
+dialog#settings::backdrop{background:rgba(0,0,0,.5)}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.dlg-body{display:grid;gap:10px;padding:16px}
 .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:grid;gap:16px;min-width:0}
@@ -162,7 +173,8 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v22</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v23</span></h1>
+    <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
         <button type="button" data-look="theater" aria-pressed="false">鑑賞</button>
@@ -355,33 +367,40 @@ details.more[open]{display:grid;gap:10px}
           </div>
         </details>
       </section>
-
-      <section class="panel" aria-labelledby="h-set">
-        <details id="settings">
-          <summary id="h-set">設定（GeminiのAPIキー）</summary>
-          <div style="display:grid;gap:10px;margin-top:10px">
-            <div class="row">
-              <input id="api-key" type="password" class="grow" placeholder="APIキーを貼る" autocomplete="off">
-              <button class="btn sm" id="key-save">保存</button>
-              <button class="btn sm" id="key-del">削除</button>
-            </div>
-            <div id="key-state" class="note"></div>
-            <div class="row">
-              <label class="lbl" for="model">使うモデル</label>
-              <select id="model"><option value="">（キーを保存すると選べます）</option></select>
-            </div>
-            <ol class="note">
-              <li>aistudio.google.com/apikey を開く（Googleアカウントでログイン）</li>
-              <li>「APIキーを作成」を押し、表示されたキーをコピー</li>
-              <li>上の欄に貼って「保存」</li>
-            </ol>
-            <p class="note">キーはこの端末のブラウザの中だけに保存され、Googleに直接送られます。他の人には見せないでください。無料枠で送った内容は、Googleのサービス改善に使われることがあります。</p>
-          </div>
-        </details>
-      </section>
     </div>
   </div>
 </div>
+
+<dialog id="settings" aria-labelledby="h-set">
+  <div class="dlg-head">
+    <h2 id="h-set">設定</h2>
+    <button type="button" class="btn sm" id="close-settings">閉じる</button>
+  </div>
+  <div class="dlg-body">
+    <p class="note" id="first-note" hidden>最初に、GeminiのAPIキーを保存してください。保存すると、字幕づくりが使えるようになります。</p>
+    <label class="lbl" for="api-key">GeminiのAPIキー</label>
+    <div class="row">
+      <input id="api-key" type="password" class="grow" placeholder="APIキーを貼る" autocomplete="off">
+      <button class="btn sm" id="key-save">保存</button>
+      <button class="btn sm" id="key-del">削除</button>
+    </div>
+    <div id="key-state" class="note"></div>
+    <div class="row">
+      <label class="lbl" for="model">使うモデル</label>
+      <select id="model"><option value="">（キーを保存すると選べます）</option></select>
+    </div>
+    <details class="more">
+      <summary>APIキーの作り方</summary>
+      <ol class="note">
+        <li>aistudio.google.com/apikey を開く（Googleアカウントでログイン）</li>
+        <li>「APIキーを作成」を押し、表示されたキーをコピー</li>
+        <li>上の欄に貼って「保存」</li>
+      </ol>
+    </details>
+    <p class="note">キーはこの端末のブラウザの中だけに保存され、Googleに直接送られます。他の人には見せないでください。無料枠で送った内容は、Googleのサービス改善に使われることがあります。</p>
+    <p class="note mono" id="ver-note"></p>
+  </div>
+</dialog>
 
 <script src="vendor/jszip.min.js"></script>
 <script>
@@ -586,8 +605,8 @@ async function listModels(){
 }
 $("#model").addEventListener("change",()=>store.set("jp-model",$("#model").value));
 $("#key-save").addEventListener("click",async()=>{ const k=$("#api-key").value.trim(); if(!k){ $("#key-state").textContent="キーを貼ってから「保存」を押してください。"; return; }
-  store.set("jp-key",k); $("#api-key").value=""; $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; $("#key-state").textContent="確認しています…"; if(await listModels() && setPanel.parentElement!==$("#side")) setTimeout(tuckSettings,1500); });
-$("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="APIキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); });
+  store.set("jp-key",k); $("#api-key").value=""; $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; $("#key-state").textContent="確認しています…"; if(await listModels()){ updateGearDot(); if(firstRun){ firstRun=false; setTimeout(closeSettings,1500); } } });
+$("#key-del").addEventListener("click",()=>{ store.del("jp-key"); $("#api-key").placeholder="APIキーを貼る"; $("#key-state").textContent="キーを削除しました。"; $("#model").replaceChildren(new Option("（キーを保存すると選べます）","")); updateGearDot(); });
 
 /* local file upload to Gemini File API */
 async function uploadFile(f, onState){
@@ -1022,13 +1041,19 @@ document.querySelectorAll(".looks [data-look]").forEach(b=>b.addEventListener("c
 markLook();
 try{ if(!localStorage.getItem("jp-look")) matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{ if(!store.get("jp-look")){ document.documentElement.setAttribute("data-look",e.matches?"theater":"study"); markLook(); } }); }catch(e){}
 
-/* settings placement: on top while no key is saved */
-const setPanel=$("#settings").closest("section");
-function showSettings(scroll){ if(!apiKey()) $(".wrap").insertBefore(setPanel,$(".grid")); $("#settings").open=true; if(scroll) setPanel.scrollIntoView({behavior:"smooth",block:"start"}); }
-function tuckSettings(){ $("#side").append(setPanel); $("#settings").open=false; }
+/* settings dialog (gear button) */
+let firstRun=false;
+function openSettings(){ const d=$("#settings"); $("#first-note").hidden=!!apiKey(); if(!d.open){ try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } } }
+function closeSettings(){ const d=$("#settings"); if(d.open){ try{ d.close(); }catch(e){ d.removeAttribute("open"); } } }
+function showSettings(){ openSettings(); }
+function updateGearDot(){ $("#gear-dot").hidden=!!apiKey(); $("#open-settings").setAttribute("aria-label", apiKey()?"設定を開く":"設定を開く（APIキーが未設定です）"); }
+$("#open-settings").addEventListener("click",openSettings);
+$("#close-settings").addEventListener("click",closeSettings);
+$("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v22";
+const APP_VERSION="v23";
+$("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
     const v=(await r.text()).trim(); if(v && v!==APP_VERSION) $("#update").hidden=false; }catch(e){}
@@ -1039,7 +1064,8 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 
 /* init */
 const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
-if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { showSettings(false); $("#key-state").textContent="まだキーが保存されていません。最初に、ここでGeminiのAPIキーを保存してください。"; }
+if(apiKey()){ $("#api-key").placeholder="保存済み（変更するときだけ貼る）"; listModels(); } else { firstRun=true; $("#key-state").textContent="まだキーが保存されていません。"; openSettings(); }
+updateGearDot();
 const q=new URLSearchParams(location.search).get("v"); const last=q||null;
 if(last){ const id=ytId(last); if(id){ $("#yt-url").value=id; openYt(id); } }
 renderAll();
