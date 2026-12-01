@@ -94,6 +94,23 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:.88rem}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}.bar.busy i{animation:none;width:100%;opacity:.45}}
 .mainact{display:grid;gap:10px}
+.row.nav{justify-content:center}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+@media (hover:none){.kbd-help{display:none}}
+.sum h3{font-family:var(--f-display);font-size:1.1rem;margin:0;text-wrap:balance}
+.sum p{margin:0;max-width:65ch}
+.sum ul{margin:0;padding-left:1.2em;max-width:65ch}
+.sum{display:grid;gap:10px}
+.chap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
+.chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
+.chap span{display:grid}
+.hist{display:grid;border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto}
+.hist-row{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.hist-row:last-child{border-bottom:0}
+.hist-open{flex:1;min-width:0;display:grid;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:4px;border-radius:6px}
+.hist-open:hover{background:var(--surface-2)}
+.hist-open .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-open .o{font-size:.78rem;color:var(--muted)}
 .mainact .btn.primary{font-size:1.02rem;padding:12px 16px}
 details.more summary{color:var(--accent);font-weight:500;font-size:.9rem}
 details.more[open]{display:grid;gap:10px}
@@ -108,7 +125,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v15</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v16</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -157,6 +174,12 @@ details.more[open]{display:grid;gap:10px}
             <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋</button>
           </div>
         </div>
+        <div class="row nav">
+          <button class="btn sm" id="prev-cue" aria-label="前の字幕へ">◀ 前の字幕</button>
+          <button class="btn sm" id="loop" aria-pressed="false">1文くり返し</button>
+          <button class="btn sm" id="next-cue" aria-label="次の字幕へ">次の字幕 ▶</button>
+        </div>
+        <p class="note kbd-help">キー操作：スペース＝再生／停止　← →＝前後の字幕　R＝1文くり返し　F＝全画面</p>
         <div class="mainact">
           <h2><span class="n">2</span>字幕を作る</h2>
           <div class="row">
@@ -175,6 +198,13 @@ details.more[open]{display:grid;gap:10px}
       <section class="panel" aria-labelledby="h-list">
         <h2 id="h-list">字幕一覧</h2>
         <div class="list" id="list"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-sum">
+        <h2 id="h-sum">要約</h2>
+        <div class="row"><button class="btn" id="sum-make">要約を作る</button><span class="note">翻訳先の言語で、要点と章ごとの要約を作ります</span></div>
+        <div class="status" id="status-sum" hidden></div>
+        <div class="sum" id="sum"></div>
       </section>
     </div>
 
@@ -212,6 +242,12 @@ details.more[open]{display:grid;gap:10px}
           <button class="btn sm" id="dl-orig">原文の字幕を保存（.srt）</button>
           <button class="btn sm" id="dl-tr">翻訳字幕を保存（.srt）</button>
         </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-hist">
+        <h2 id="h-hist">最近の動画</h2>
+        <div class="hist" id="hist"></div>
+        <div class="status" id="status-hist" hidden></div>
       </section>
 
       <section class="panel" aria-labelledby="h-set">
@@ -280,9 +316,9 @@ let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
 let orig=[], trans=[], transLang=""; // cues
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k) store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang})); }
-function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; transLang=""; if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; } }catch(e){} }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,summary})); touchHistory(); } }
+function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; transLang=""; summary=null; setLoop(false); if(!k) return;
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -297,7 +333,7 @@ window.onYouTubeIframeAPIReady=()=>{ ytReady=true; ytWaiters.splice(0).forEach(f
 function loadYtApi(){ return new Promise(res=>{ if(ytReady) return res(); ytWaiters.push(res);
   if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){ const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; document.head.append(s); } }); }
 async function openYt(id){
-  stopVideo(); src={type:"yt",id}; loadSubs();
+  stopVideo(); src={type:"yt",id}; ytTitle=""; loadSubs();
   $("#ph").hidden=true; $("#video").hidden=true;
   await loadYtApi();
   if(yt){ yt.loadVideoById ? yt.cueVideoById(id) : null; }
@@ -306,7 +342,7 @@ async function openYt(id){
     yt=new YT.Player("yt",{videoId:id,playerVars:{playsinline:1,rel:0,fs:0,cc_load_policy:0,iv_load_policy:3},
       events:{onError:e=>{ if(e.data===101||e.data===150||e.data===153) status("err","この動画は、ほかのページでの再生が許可されていません。文字起こしと翻訳はできますが、再生はYouTubeのアプリで行ってください。");
         else if(e.data===100) status("err","動画が見つかりません。URLを確認してください。"); },
-        onStateChange:()=>tick()}});
+        onStateChange:()=>{ tick(); grabTitle(); }}});
   }
   document.querySelector("#screen iframe")?.removeAttribute("hidden");
   store.set("jp-last-yt", id);
@@ -367,7 +403,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape") screenEl.classList
 /* ---------- list ---------- */
 function renderList(){
   const list=$("#list"); list.replaceChildren(); const a=trans.length?trans:orig;
-  if(!a.length){ const d=document.createElement("div"); d.className="empty"; d.textContent=src?"字幕はまだありません。右の「文字起こしする」を押してください。":"動画を開くと、ここに字幕が並びます。"; list.append(d); return; }
+  if(!a.length){ const d=document.createElement("div"); d.className="empty"; d.textContent=src?"字幕はまだありません。動画の下の「字幕を作る」を押してください。":"動画を開くと、ここに字幕が並びます。"; list.append(d); return; }
   a.forEach((c,i)=>{ const b=document.createElement("button"); b.className="cue"; b.dataset.i=i;
     const t=document.createElement("time"); t.textContent=fmtShort(c.start);
     const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
@@ -376,7 +412,9 @@ function renderList(){
 }
 function renderAll(){ renderList(); lastKey=""; tick();
   $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length;
-  $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length; }
+  $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
+  $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
+  renderSummary(); renderHistory(); }
 
 /* ---------- Gemini ---------- */
 function apiKey(){ return store.get("jp-key")||""; }
@@ -494,7 +532,7 @@ async function doTranscribe(say){
       if(n>1 && i>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5);
       parts.push(...cues);
-      orig=[...parts].sort((x,y)=>x.start-y.start); trans=[]; transLang=""; saveSubs(); renderAll();
+      orig=[...parts].sort((x,y)=>x.start-y.start); trans=[]; transLang=""; summary=null; saveSubs(); renderAll();
       progress((i+1)/n*0.5);
       if(truncated) say("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。この区間の最後が抜けている可能性があります。`);
     }
@@ -590,7 +628,7 @@ function useTranslated(text){
   trans=c; transLang=$("#target").value; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`翻訳字幕を読み込みました（${c.length}行）。`,"#status2");
 }
 $("#use-tr").addEventListener("click",()=>useTranslated($("#paste-tr").value));
-$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } orig=c; trans=[]; transLang=""; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
+$("#use-orig").addEventListener("click",()=>{ const c=parseSrt($("#paste-tr").value); if(!c.length){ status("err","字幕として読み取れませんでした。SRT形式（00:00:01,000 --> 00:00:03,000 の行があるもの）を貼ってください。","#status2"); return; } if(!src){ status("err","先に「1 動画を開く」で動画を開いてください。","#status2"); return; } orig=c; trans=[]; transLang=""; summary=null; saveSubs(); renderAll(); $("#paste-tr").value=""; status("ok",`原文の字幕を読み込みました（${c.length}行）。「Geminiで翻訳」か字幕スタジオで翻訳してください。`,"#status2"); });
 $("#file-tr").addEventListener("change",async e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
   if(/\.zip$/i.test(f.name)){ try{ const z=await JSZip.loadAsync(f); const ent=Object.values(z.files).find(x=>/\.(srt|vtt)$/i.test(x.name)); if(!ent) throw 0; useTranslated(await ent.async("string")); }catch(_){ status("err","ZIPの中に字幕ファイルが見つかりませんでした。","#status2"); } }
   else useTranslated(await f.text()); });
@@ -600,6 +638,129 @@ function baseName(){ return src?(src.type==="yt"?src.id:src.name.replace(/\.[^.]
 function download(name,text){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+text],{type:"application/x-subrip"})); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
 $("#dl-orig").addEventListener("click",()=>download(`${baseName()}_原文.srt`,toSrt(orig)));
 $("#dl-tr").addEventListener("click",()=>download(`${baseName()}_${$("#target").value}.srt`,toSrt(trans)));
+
+/* ---------- playback helpers: play/pause, previous/next subtitle, repeat one line ---------- */
+const activeCues=()=>trans.length?trans:orig;
+function isPlaying(){ if(!src) return false; if(src.type==="yt"){ try{ return yt?.getPlayerState?.()===1; }catch(e){ return false; } } return !$("#video").paused; }
+function togglePlay(){ if(!src) return;
+  if(src.type==="yt"){ try{ isPlaying()?yt.pauseVideo():yt.playVideo(); }catch(e){} }
+  else { const v=$("#video"); v.paused?v.play().catch(()=>{}):v.pause(); } }
+function cueIndexAt(t){ const a=activeCues(); let r=-1; for(let i=0;i<a.length;i++){ if(a[i].start<=t) r=i; else break; } return r; }
+let loopCue=null, lastLoopSeek=0;
+function jumpTo(c){ if(!c) return; if(loopCue) loopCue=c; seek(c.start+offset+0.01); }
+function nextCue(){ const a=activeCues(); if(!a.length) return; const t=curTime()-offset; jumpTo(a.find(c=>c.start>t+0.05)); }
+function prevCue(){ const a=activeCues(); if(!a.length) return; const t=curTime()-offset; const i=cueIndexAt(t);
+  if(i<0) return jumpTo(a[0]);
+  jumpTo(t-a[i].start>1.5 ? a[i] : a[Math.max(0,i-1)]); }
+function setLoop(on){
+  const a=activeCues();
+  if(on && a.length){ const t=curTime()-offset; const i=Math.max(0,cueIndexAt(t)); loopCue=a[i]; }
+  else loopCue=null;
+  $("#loop").setAttribute("aria-pressed", String(!!loopCue));
+  $("#loop").textContent = loopCue ? "くり返し中（解除）" : "1文くり返し";
+}
+function loopTick(){
+  if(!loopCue || !src) return;
+  const t=curTime()-offset, now=Date.now();
+  if((t>=loopCue.end-0.05 || t<loopCue.start-1) && now-lastLoopSeek>800){ lastLoopSeek=now; seek(loopCue.start+offset+0.01); }
+}
+setInterval(loopTick,120);
+$("#prev-cue").addEventListener("click",prevCue);
+$("#next-cue").addEventListener("click",nextCue);
+$("#loop").addEventListener("click",()=>setLoop(!loopCue));
+document.addEventListener("keydown",e=>{
+  const tag=(e.target?.tagName||"").toLowerCase();
+  if(["input","textarea","select"].includes(tag) || e.target?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key===" "){ if(tag==="button"||tag==="summary") return; e.preventDefault(); togglePlay(); }
+  else if(e.key==="ArrowRight"){ e.preventDefault(); nextCue(); }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); prevCue(); }
+  else if(e.key==="r"||e.key==="R"){ setLoop(!loopCue); }
+  else if(e.key==="f"||e.key==="F"){ $("#fs").click(); }
+});
+
+/* ---------- history of videos with subtitles ---------- */
+let ytTitle="";
+function readHist(){ try{ const h=JSON.parse(store.get("jp-history")||"[]"); return Array.isArray(h)?h:[]; }catch(e){ return []; } }
+function writeHist(h){ store.set("jp-history", JSON.stringify(h.slice(0,50))); }
+function touchHistory(){
+  if(!src || !orig.length) return;
+  const k=srcKey(); const old=readHist().find(x=>x.k===k);
+  const title = src.type==="yt" ? (ytTitle || old?.title || src.id) : src.name;
+  writeHist([{k, type:src.type, id:src.id||"", name:src.name||"", title, lang:transLang, at:Date.now()}, ...readHist().filter(x=>x.k!==k)]);
+  renderHistory();
+}
+function grabTitle(){
+  if(src?.type!=="yt") return;
+  let t=""; try{ t=yt?.getVideoData?.()?.title||""; }catch(e){}
+  if(t && t!==ytTitle){ ytTitle=t; const h=readHist(); const it=h.find(x=>x.k===srcKey()); if(it){ it.title=t; writeHist(h); renderHistory(); } }
+}
+function renderHistory(){
+  const box=$("#hist"); box.replaceChildren(); const h=readHist();
+  if(!h.length){ const d=document.createElement("div"); d.className="empty"; d.textContent="字幕を作った動画が、ここに並びます。"; box.append(d); return; }
+  for(const it of h){
+    const row=document.createElement("div"); row.className="hist-row";
+    const open=document.createElement("button"); open.className="hist-open";
+    const tt=document.createElement("span"); tt.className="t"; tt.textContent=it.title||it.id||it.name;
+    const meta=document.createElement("span"); meta.className="o";
+    meta.textContent=[it.type==="yt"?"YouTube":"手元のファイル", it.lang?langName(it.lang):"原文のみ", new Date(it.at).toLocaleDateString("ja-JP")].join("・");
+    open.append(tt,meta);
+    open.addEventListener("click",()=>{
+      if(it.type==="yt"){ $("#yt-url").value=it.id; document.querySelector('[data-src="yt"]').click(); openYt(it.id); $("#screen").scrollIntoView({behavior:"smooth",block:"center"}); }
+      else status("", `「${it.name}」は、上の「手元の動画ファイル」で同じファイルを選び直すと、保存した字幕が表示されます。`, "#status-hist");
+    });
+    const del=document.createElement("button"); del.className="btn sm"; del.textContent="削除"; del.setAttribute("aria-label",`${it.title||it.name}の字幕を削除`);
+    del.addEventListener("click",()=>{ writeHist(readHist().filter(x=>x.k!==it.k)); store.del("jp-subs-"+it.k); if(srcKey()===it.k){ orig=[]; trans=[]; transLang=""; summary=null; } renderAll(); });
+    row.append(open,del); box.append(row);
+  }
+}
+
+/* ---------- summary with Gemini ---------- */
+let summary=null;
+function transcriptText(){ return orig.map(c=>`[${fmtShort(c.start)}] ${c.text}`).join("\n"); }
+async function doSummary(say){
+  if(!orig.length) return false;
+  if(!apiKey()){ showSettings(true); say("err","先に「設定」でGeminiのAPIキーを保存してください。"); return false; }
+  const code=$("#target").value;
+  const prompt=`以下は動画の文字起こしです（自動で作ったもので、誤りを含む場合があります。文脈から正しく解釈してください）。内容を「${langName(code)}」で要約してください。
+- 文字起こしにないことは書かない。
+- points は大事な順に3〜7個。それぞれ1文。
+- chapters は話題の切れ目ごとに2〜12個。start は文字起こしにある時刻（m:ss または h:mm:ss）から選ぶ。summary は1〜2文。
+返答は次の形式のJSONのみ:
+{"title":"動画の内容を表す短い題","oneLine":"全体を1〜2文で","points":["要点"],"chapters":[{"start":"0:00","title":"章の題","summary":"章の要約"}]}
+
+文字起こし:
+${transcriptText()}`;
+  try{
+    say("","要約を作っています…");
+    const {text}=await gemini([{type:"text",text:prompt}],{signal:ctl.signal});
+    let r; try{ r=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1)); }catch(e){ throw {user:"要約の形式が崩れました。もう一度「要約を作る」を押してください。"}; }
+    summary={lang:code, title:String(r.title||""), oneLine:String(r.oneLine||""),
+      points:Array.isArray(r.points)?r.points.map(String):[],
+      chapters:Array.isArray(r.chapters)?r.chapters.filter(c=>c&&c.title).map(c=>({start:String(c.start||""),title:String(c.title),summary:String(c.summary||"")})):[]};
+    saveSubs(); renderAll(); say("ok",`要約ができました。章の時刻を押すと、その場面から再生します。\n使ったモデル：${goodModel}`);
+    return true;
+  }catch(e){
+    if(e?.name==="AbortError") say("","中止しました。");
+    else { say("err",e?.user||"予期しないエラーが起きました："+(e?.message||e)); if(e?.needKey) showSettings(true); }
+    return false;
+  }
+}
+function renderSummary(){
+  const box=$("#sum"); box.replaceChildren(); const s=summary;
+  if(!s){ const d=document.createElement("div"); d.className="empty"; d.textContent=orig.length?"「要約を作る」を押すと、ここに要約が出ます。":"字幕を作ると、要約もできるようになります。"; box.append(d); return; }
+  const h=document.createElement("h3"); h.textContent=s.title||"要約";
+  const p=document.createElement("p"); p.textContent=s.oneLine; box.append(h,p);
+  if(s.points.length){ const ul=document.createElement("ul"); for(const x of s.points){ const li=document.createElement("li"); li.textContent=x; ul.append(li); } box.append(ul); }
+  for(const c of s.chapters){
+    const b=document.createElement("button"); b.className="chap";
+    const t=document.createElement("time"); t.textContent=c.start;
+    const d=document.createElement("span"); const bt=document.createElement("b"); bt.textContent=c.title; const sp=document.createElement("span"); sp.textContent=c.summary; d.append(bt,sp);
+    b.append(t,d);
+    b.addEventListener("click",()=>{ if(/^\d{1,2}(:\d{2}){1,2}$/.test(c.start)) seek(parseTime(c.start)+offset+0.01); });
+    box.append(b);
+  }
+}
+$("#sum-make").addEventListener("click",async()=>{ ctl=new AbortController(); setRunning(true); await doSummary(sayTo("#status-sum")); setRunning(false); });
 
 /* settings placement: on top while no key is saved */
 const setPanel=$("#settings").closest("section");
