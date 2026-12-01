@@ -146,6 +146,21 @@ details.adv summary{font-weight:700}
 .chap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
 .chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .chap span{display:grid}
+.words-wrap{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.words{display:flex;flex-wrap:wrap;gap:6px}
+.word{font:inherit;font-size:.95rem;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;min-height:40px}
+.word:hover{border-color:var(--accent)}
+.wcard{display:grid;gap:8px;border:1px solid var(--accent);border-radius:12px;padding:12px;background:var(--surface)}
+.wbody,.vcard{display:grid;gap:6px}
+.wbody p,.vcard p{margin:0}
+.w-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.w-head strong{font-size:1.15rem}
+.w-read{color:var(--muted);font-size:.85rem}
+.w-mean{font-weight:700}
+.w-ex{white-space:pre-wrap;font-size:.88rem}
+.w-line{font-weight:700}
+.vocab{display:grid;gap:8px;max-height:520px;overflow:auto}
+.vcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
 .hist{display:grid;border:1px solid var(--line);border-radius:8px;max-height:420px;overflow:auto}
 .hist-row{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
 .hist-row:last-child{border-bottom:0}
@@ -173,7 +188,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v23</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v24</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -231,6 +246,26 @@ details.more[open]{display:grid;gap:10px}
             <button class="btn sm" id="prev-cue" aria-label="前の字幕へ">◀ 前</button>
             <button class="btn sm" id="loop" aria-pressed="false">1文くり返し</button>
             <button class="btn sm" id="next-cue" aria-label="次の字幕へ">次 ▶</button>
+            <select id="speed" aria-label="再生速度">
+              <option value="0.5">0.5倍</option>
+              <option value="0.75">0.75倍</option>
+              <option value="1">1倍</option>
+              <option value="1.25">1.25倍</option>
+              <option value="1.5">1.5倍</option>
+            </select>
+          </div>
+        </div>
+        <div id="words-wrap" class="words-wrap" hidden>
+          <div class="row">
+            <span class="lbl">単語を調べる</span>
+            <button type="button" class="btn sm" id="speak-line">文を聞く</button>
+            <button type="button" class="btn sm" id="explain-line">文を解説</button>
+          </div>
+          <div class="words" id="words"></div>
+          <div class="wcard" id="word-card" hidden>
+            <div class="row" style="justify-content:space-between"><span class="lbl">調べた結果</span><button type="button" class="btn sm" id="word-close">閉じる</button></div>
+            <div class="status" id="word-status" hidden></div>
+            <div class="wbody" id="word-body"></div>
           </div>
         </div>
         <details class="more" id="look">
@@ -287,6 +322,7 @@ details.more[open]{display:grid;gap:10px}
           <button role="tab" aria-selected="true" data-tabbtn="list" aria-controls="pane-list">字幕一覧</button>
           <button role="tab" aria-selected="false" data-tabbtn="sum" aria-controls="pane-sum">要約</button>
           <button role="tab" aria-selected="false" data-tabbtn="full" aria-controls="pane-full">全文翻訳</button>
+          <button role="tab" aria-selected="false" data-tabbtn="vocab" aria-controls="pane-vocab">単語帳</button>
         </div>
         <div id="pane-list" role="tabpanel" data-pane="list">
           <div class="list" id="list"></div>
@@ -304,6 +340,17 @@ details.more[open]{display:grid;gap:10px}
             <div class="status" id="status-full" hidden></div>
             <div class="fulltext" id="full"></div>
             <div class="row"><button class="btn sm" id="full-copy">コピー</button><button class="btn sm" id="full-save">テキストで保存（.txt）</button></div>
+          </div>
+        </div>
+        <div id="pane-vocab" role="tabpanel" data-pane="vocab" hidden>
+          <div class="pane-in">
+            <div class="row">
+              <input id="vocab-q" type="search" class="grow" placeholder="単語・意味・例文で探す" aria-label="単語帳を探す" autocomplete="off">
+              <button type="button" class="btn sm" id="vocab-this" aria-pressed="false">この動画だけ</button>
+            </div>
+            <div class="row"><span class="note" id="vocab-count"></span><button type="button" class="btn sm" id="vocab-csv">CSVで保存</button></div>
+            <div class="status" id="status-vocab" hidden></div>
+            <div class="vocab" id="vocab"></div>
           </div>
         </div>
       </section>
@@ -500,6 +547,7 @@ let lastKey="";
 function tick(){
   const t=curTime()-offset, mode=$("#mode").value;
   const ti=find(trans,t), oi=find(orig,t);
+  if(oi>=0 && orig[oi]!==wordsCue) renderWords(orig[oi], ti>=0?trans[ti]:null);
   const key=mode+"|"+ti+"|"+oi; if(key===lastKey) return; lastKey=key;
   const cap=$("#cap"); cap.replaceChildren();
   const add=(txt,cls)=>{ if(!txt) return; const s=document.createElement("span"); if(cls) s.className=cls; s.textContent=txt; cap.append(s); };
@@ -541,7 +589,8 @@ function renderAll(){ renderList(); lastKey=""; tick();
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
   $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
   $("#full-make").disabled=running||!orig.length; $("#full-copy").disabled=$("#full-save").disabled=!fullText?.text;
-  renderSummary(); renderFull(); renderHistory(); }
+  renderSummary(); renderFull(); renderHistory(); renderVocab();
+  $("#words-wrap").hidden=!orig.length; if(orig.length && (!wordsCue || !orig.includes(wordsCue))) renderWords(null); }
 
 /* ---------- Gemini ---------- */
 function apiKey(){ return store.get("jp-key")||""; }
@@ -1006,6 +1055,172 @@ $("#full-make").addEventListener("click",async()=>{ ctl=new AbortController(); s
 $("#full-copy").addEventListener("click",async()=>{ const ok=await copyText(fullText?.text||""); status(ok?"ok":"err", ok?"全文翻訳をコピーしました。":"コピーできませんでした。文章を長押しして選択・コピーしてください。","#status-full"); });
 $("#full-save").addEventListener("click",()=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+(fullText?.text||"")],{type:"text/plain"})); a.download=`${baseName()}_全文翻訳_${fullText?.lang||"ja"}.txt`; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); });
 
+/* ---------- playback speed ---------- */
+function applySpeed(){
+  const r=Number($("#speed").value)||1; store.set("jp-speed",String(r));
+  try{ if(src?.type==="yt") yt?.setPlaybackRate?.(r); else $("#video").playbackRate=r; }catch(e){}
+}
+$("#speed").value=store.get("jp-speed")||"1";
+$("#speed").addEventListener("change",applySpeed);
+$("#video").addEventListener("loadedmetadata",applySpeed);
+let lastRateFix=0;
+setInterval(()=>{ // keep YouTube at the chosen speed after loading a new video
+  if(src?.type!=="yt"||!isPlaying()) return; const want=Number($("#speed").value)||1;
+  try{ if(yt.getPlaybackRate()!==want && Date.now()-lastRateFix>1500){ lastRateFix=Date.now(); yt.setPlaybackRate(want); } }catch(e){}
+},700);
+
+/* ---------- speech (device text-to-speech) ---------- */
+function guessLang(t){
+  if(/[가-힯ᄀ-ᇿ]/.test(t)) return "ko-KR";
+  if(/[぀-ヿ]/.test(t)) return "ja-JP";
+  if(/[一-鿿]/.test(t)) return "zh-CN";
+  if(/[฀-๿]/.test(t)) return "th-TH";
+  return "en-US";
+}
+function speak(t){
+  try{ if(!("speechSynthesis" in window)||!t) return false; speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t); u.lang=guessLang(t); u.rate=0.9; speechSynthesis.speak(u); return true; }catch(e){ return false; }
+}
+
+/* ---------- words of the current line ---------- */
+let wordsCue=null, wordsTrans=null;
+function splitWords(text){
+  try{ if(window.Intl?.Segmenter){ const seg=new Intl.Segmenter(undefined,{granularity:"word"});
+    return [...seg.segment(text)].filter(x=>x.isWordLike).map(x=>x.segment); } }catch(e){}
+  return text.split(/\s+/).map(w=>w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"")).filter(Boolean);
+}
+function renderWords(cue, tr){
+  const box=$("#words"); box.replaceChildren();
+  $("#words-wrap").hidden=!orig.length;
+  if(!cue){ wordsCue=null; wordsTrans=null; const s=document.createElement("span"); s.className="note"; s.textContent="再生すると、今の字幕の単語がここに並びます。"; box.append(s); return; }
+  wordsCue=cue; wordsTrans=tr;
+  for(const w of splitWords(cue.text)){
+    const b=document.createElement("button"); b.type="button"; b.className="word"; b.textContent=w;
+    b.addEventListener("click",()=>lookupWord(w)); box.append(b);
+  }
+}
+
+/* ---------- lookup with Gemini ---------- */
+const lookCache=new Map();
+function pausePlayback(){ try{ if(src?.type==="yt") yt.pauseVideo(); else $("#video").pause(); }catch(e){} }
+function cardStatus(kind,msg){ status(kind,msg,"#word-status"); }
+async function lookupWord(word){
+  const cue=wordsCue; if(!cue) return; pausePlayback();
+  const code=$("#target").value, key=code+"|"+word+"|"+cue.text;
+  $("#word-card").hidden=false; $("#word-body").replaceChildren(); cardStatus("",`「${word}」を調べています…`);
+  if(!apiKey()){ cardStatus("err","先に右上の歯車から、GeminiのAPIキーを保存してください。"); return; }
+  try{
+    let r=lookCache.get(key);
+    if(!r){
+      const prompt=`語学学習者のために、次の単語を「${langName(code)}」で説明してください。
+単語（文中の形）: ${word}
+文: ${cue.text}
+${wordsTrans?.text?`文の訳: ${wordsTrans.text}\n`:""}
+返答は次の形式のJSONのみ:
+{"word":"文中の形","base":"辞書形（活用語尾や助詞を除いた形）","reading":"読み方（韓国語はローマ字、英語は発音記号、中国語はピンイン、日本語はひらがな）","pos":"品詞","meaning":"この文での意味（短く）","note":"活用・助詞・使い方のポイント（1〜2文。なければ空文字）","example":"別の短い例文（単語と同じ言語）","exampleTrans":"例文の訳"}`;
+      const {text}=await gemini([{type:"text",text:prompt}],{signal:new AbortController().signal});
+      r=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1));
+      for(const k of ["word","base","reading","pos","meaning","note","example","exampleTrans"]) r[k]=String(r[k]??"");
+      lookCache.set(key,r);
+    }
+    showWordCard(r,cue);
+    cardStatus("","");
+  }catch(e){ cardStatus("err", e?.user || "調べられませんでした。もう一度押してください。"); }
+}
+async function explainLine(){
+  const cue=wordsCue; if(!cue) return; pausePlayback();
+  const code=$("#target").value;
+  $("#word-card").hidden=false; $("#word-body").replaceChildren(); cardStatus("","文を解説しています…");
+  if(!apiKey()){ cardStatus("err","先に右上の歯車から、GeminiのAPIキーを保存してください。"); return; }
+  try{
+    const prompt=`語学学習者のために、次の文を「${langName(code)}」で解説してください。
+文: ${cue.text}
+${wordsTrans?.text?`訳: ${wordsTrans.text}\n`:""}
+- 文の組み立て（どの語が主語・述語か、助詞や活用の働き）を、短い箇条書きで説明する。
+- 覚えておくとよい表現があれば1つ挙げる。
+- 全体で200字程度。見出しや記号の装飾は使わない。`;
+    const {text}=await gemini([{type:"text",text:prompt}],{signal:new AbortController().signal});
+    const b=$("#word-body"); b.replaceChildren();
+    const h=document.createElement("p"); h.className="w-line"; h.textContent=cue.text; b.append(h);
+    for(const line of text.trim().split(/\n+/)){ const p=document.createElement("p"); p.textContent=line.replace(/^[-*・]\s*/,"・"); b.append(p); }
+    cardStatus("","");
+  }catch(e){ cardStatus("err", e?.user || "解説できませんでした。もう一度押してください。"); }
+}
+function showWordCard(r,cue){
+  const b=$("#word-body"); b.replaceChildren();
+  const head=document.createElement("div"); head.className="w-head";
+  const w=document.createElement("strong"); w.textContent=r.base&&r.base!==r.word?`${r.word} → ${r.base}`:r.word;
+  const rd=document.createElement("span"); rd.className="w-read"; rd.textContent=[r.reading,r.pos].filter(Boolean).join("　");
+  head.append(w,rd);
+  const m=document.createElement("p"); m.className="w-mean"; m.textContent=r.meaning;
+  b.append(head,m);
+  if(r.note){ const n=document.createElement("p"); n.className="note"; n.textContent=r.note; b.append(n); }
+  if(r.example){ const ex=document.createElement("p"); ex.className="w-ex"; ex.textContent=r.example+(r.exampleTrans?`（${r.exampleTrans}）`:""); b.append(ex); }
+  const row=document.createElement("div"); row.className="row";
+  const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音を聞く"; say.addEventListener("click",()=>{ if(!speak(r.base||r.word)) cardStatus("err","この端末では読み上げが使えません。"); });
+  const add=document.createElement("button"); add.className="btn sm primary"; add.textContent="単語帳に追加";
+  add.addEventListener("click",()=>{ addVocab(r,cue); add.disabled=true; add.textContent="追加しました"; });
+  if(readVocab().some(v=>v.base===r.base&&v.word===r.word&&v.sentence===cue.text)){ add.disabled=true; add.textContent="単語帳にあります"; }
+  row.append(say,add); b.append(row);
+}
+$("#explain-line").addEventListener("click",explainLine);
+$("#speak-line").addEventListener("click",()=>{ if(wordsCue && !speak(wordsCue.text)) cardStatus("err","この端末では読み上げが使えません。"); });
+$("#word-close").addEventListener("click",()=>{ $("#word-card").hidden=true; });
+
+/* ---------- vocabulary book ---------- */
+function readVocab(){ try{ const v=JSON.parse(store.get("jp-vocab")||"[]"); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function writeVocab(v){ store.set("jp-vocab",JSON.stringify(v)); }
+function addVocab(r,cue){
+  const tr=wordsTrans?.text||"";
+  const title = src?.type==="yt" ? (ytTitle||src.id) : (src?.name||"");
+  writeVocab([{id:Date.now()+"-"+Math.random().toString(36).slice(2,6), word:r.word, base:r.base, reading:r.reading, pos:r.pos, meaning:r.meaning, note:r.note,
+    sentence:cue.text, sentenceTrans:tr, k:srcKey(), type:src?.type||"", vid:src?.id||"", title, t:cue.start, lang:guessLang(cue.text), at:Date.now()}, ...readVocab()]);
+  renderVocab();
+}
+let vocabThisOnly=false;
+function renderVocab(){
+  const box=$("#vocab"); if(!box) return; box.replaceChildren();
+  const q=($("#vocab-q").value||"").trim().toLowerCase();
+  const all=readVocab(); $("#vocab-count").textContent=`${all.length}語`;
+  const v=all.filter(x=>(!vocabThisOnly||x.k===srcKey()) && (!q || [x.word,x.base,x.meaning,x.sentence].join(" ").toLowerCase().includes(q)));
+  $("#vocab-csv").disabled=!all.length;
+  if(!v.length){ const d=document.createElement("div"); d.className="empty";
+    d.textContent=all.length?"見つかりませんでした。":"動画の下に並ぶ単語を押して、「単語帳に追加」すると、ここにたまります。"; box.append(d); return; }
+  for(const x of v){
+    const card=document.createElement("div"); card.className="vcard";
+    const head=document.createElement("div"); head.className="w-head";
+    const w=document.createElement("strong"); w.textContent=x.base&&x.base!==x.word?`${x.base}（${x.word}）`:x.word;
+    const rd=document.createElement("span"); rd.className="w-read"; rd.textContent=[x.reading,x.pos].filter(Boolean).join("　");
+    head.append(w,rd);
+    const m=document.createElement("p"); m.className="w-mean"; m.textContent=x.meaning;
+    const s=document.createElement("p"); s.className="w-ex"; s.textContent=x.sentence+(x.sentenceTrans?`\n${x.sentenceTrans}`:"");
+    const meta=document.createElement("p"); meta.className="note"; meta.textContent=`${x.title||""}　${fmtShort(x.t||0)}`;
+    const row=document.createElement("div"); row.className="row";
+    const say=document.createElement("button"); say.className="btn sm"; say.textContent="発音"; say.addEventListener("click",()=>speak(x.base||x.word));
+    const go=document.createElement("button"); go.className="btn sm"; go.textContent="その場面を再生";
+    go.addEventListener("click",async()=>{
+      if(srcKey()!==x.k){
+        if(x.type==="yt" && /^[\w-]{11}$/.test(x.vid)){ $("#yt-url").value=x.vid; await openYt(x.vid); await sleep(1500); }
+        else { status("","この単語の動画ファイルを「手元の動画ファイル」で選び直してから押してください。","#status-vocab"); return; }
+      }
+      $("#stage").scrollIntoView({behavior:"smooth",block:"start"}); seek((x.t||0)+offset+0.01);
+    });
+    const del=document.createElement("button"); del.className="btn sm icon"; del.textContent="✕"; del.setAttribute("aria-label",`単語帳から削除：${x.word}`);
+    del.addEventListener("click",()=>{ writeVocab(readVocab().filter(y=>y.id!==x.id)); renderVocab(); });
+    row.append(say,go,del);
+    card.append(head,m,s,meta,row); box.append(card);
+  }
+}
+$("#vocab-q").addEventListener("input",renderVocab);
+$("#vocab-this").addEventListener("click",()=>{ vocabThisOnly=!vocabThisOnly; $("#vocab-this").setAttribute("aria-pressed",String(vocabThisOnly)); renderVocab(); });
+$("#vocab-csv").addEventListener("click",()=>{
+  const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const rows=[["単語","辞書形","読み方","品詞","意味","メモ","例文","例文の訳","動画","時刻"].map(esc).join(",")];
+  for(const x of readVocab()) rows.push([x.word,x.base,x.reading,x.pos,x.meaning,x.note,x.sentence,x.sentenceTrans,x.title,fmtShort(x.t||0)].map(esc).join(","));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+rows.join("\n")],{type:"text/csv"})); a.download="単語帳.csv";
+  document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+});
+
 /* ---------- tabs under the video ---------- */
 function setTab(t){
   document.querySelectorAll("[data-tabbtn]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tabbtn===t)));
@@ -1013,7 +1228,7 @@ function setTab(t){
   store.set("jp-tab",t);
 }
 document.querySelectorAll("[data-tabbtn]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tabbtn)));
-setTab(["list","sum","full"].includes(store.get("jp-tab"))?store.get("jp-tab"):"list");
+setTab(["list","sum","full","vocab"].includes(store.get("jp-tab"))?store.get("jp-tab"):"list");
 
 /* ---------- caption look ---------- */
 const CAP_COLORS={white:"#FFFFFF",yellow:"#FFE45C",cyan:"#8FE3FF"};
@@ -1052,7 +1267,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v23";
+const APP_VERSION="v24";
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
