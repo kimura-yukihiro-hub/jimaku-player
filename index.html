@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v7</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v8</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -447,7 +447,7 @@ $("#transcribe").addEventListener("click",async()=>{
   const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[]; const bar=$("#bar i"); bar.style.width="0";
   try{
     let media;
-    if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`};
+    if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`,mime_type:"video/mp4"};
     else{ const u=await uploadFile(src.file,m=>status("",m)); media={type:"video",uri:u.uri,mime_type:u.mime}; }
     for(let i=0;i<n;i++){
       const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
