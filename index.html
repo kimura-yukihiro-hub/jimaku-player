@@ -6,30 +6,41 @@
 <title>字幕プレーヤー</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="YouTubeや手元の動画を、Geminiで文字起こし・翻訳して字幕付きで再生する">
-<meta name="theme-color" content="#1E4FD0">
+<meta name="theme-color" content="#F6F7F4" id="theme-color">
 <meta name="apple-mobile-web-app-title" content="字幕プレーヤー">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
+<script>
+(function(){ var l=null; try{ l=localStorage.getItem("jp-look"); }catch(e){}
+  if(l!=="theater" && l!=="study") l=(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)?"theater":"study";
+  document.documentElement.setAttribute("data-look",l);
+  var m=document.getElementById("theme-color"); if(m) m.setAttribute("content", l==="theater"?"#17130E":"#F6F7F4"); })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: viewer on top, subtitle workbench below; single column on phones, two columns on wide screens */
+/* Layout: viewer on top, subtitle workbench below; single column on phones, two columns on wide screens.
+   Two looks share one layout: study (bright notebook, readable UD type) and theater (warm dark, projector amber). */
 :root{
-  --warn:#A86200;
-  --bg:#ECEEF2; --surface:#FFFFFF; --surface-2:#F5F6F8; --ink:#14171D; --muted:#596170; --line:#D7DBE2;
-  --accent:#1E4FD0; --accent-ink:#FFFFFF; --accent-soft:#E2E9FB;
-  --ok:#157A3C; --err:#B3261E;
-  --screen:#0D0F13; --cap-bg:rgba(8,9,12,.78); --cap-ink:#FFFFFF; --cap-orig:#C9CED8;
+  --bg:#F6F7F4; --surface:#FFFFFF; --surface-2:#EEF1EC; --ink:#1C2430; --muted:#5E6878; --line:#DCE1DA;
+  --accent:#0F7A63; --accent-ink:#FFFFFF; --accent-soft:#DDF0EA;
+  --ok:#157A3C; --err:#B3261E; --warn:#A86200;
+  --screen:#0D0F13; --cap-bg:rgba(8,9,12,.78); --cap-ink:#FFFFFF; --cap-orig:#C9CED8; --glow:transparent;
   --f-display:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
-  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
+  --f-body:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --cap-scale:1;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root{
-  --bg:#111318; --surface:#191C22; --surface-2:#20242C; --ink:#E8EAEE; --muted:#9AA2B1; --line:#2E333D;
-  --accent:#7FA2FF; --accent-ink:#0C1330; --accent-soft:#1E2A4A; --ok:#5BC683; --err:#FF8A80; --warn:#F2B84B; color-scheme:dark }}
+:root[data-look="theater"]{
+  --bg:#17130E; --surface:#211B14; --surface-2:#2A231A; --ink:#F0E8DA; --muted:#AA9D89; --line:#3A3025;
+  --accent:#E3A13B; --accent-ink:#1A1209; --accent-soft:#3A2B16;
+  --ok:#7DC48F; --err:#FF8A7A; --warn:#F2B84B;
+  --screen:#0B0907; --cap-orig:#D9CDBA; --glow:rgba(227,161,59,.22);
+  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo",system-ui,sans-serif;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -41,6 +52,10 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;justify-con
 h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0}
 h1 .tc{font-family:var(--f-mono);font-size:.75rem;font-weight:500;color:var(--muted);margin-left:.5em}
 header a{font-size:.86rem;color:var(--accent)}
+.looks{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.looks button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.84rem;font-weight:700;padding:5px 14px;border-radius:999px;cursor:pointer;min-height:36px}
+.looks button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.hdr-right{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:grid;gap:16px;min-width:0}
@@ -55,7 +70,7 @@ input[type=text],input[type=password],input[type=url],input[type=search],select,
 input.grow{width:100%}
 textarea{width:100%;min-height:120px;font-family:var(--f-mono);font-size:.8rem;line-height:1.5;resize:vertical}
 .btn{font:inherit;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);border-radius:999px}
 .btn.sm{font-size:.82rem;padding:6px 10px;font-weight:500}
 .btn:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -72,7 +87,7 @@ details summary{cursor:pointer;font-weight:700}
 details ol{margin:6px 0 0;padding-left:1.3em}
 .key-ok{color:var(--ok);font-weight:700;font-size:.86rem}
 
-.screen{position:relative;background:var(--screen);border-radius:8px;overflow:hidden;aspect-ratio:16/9;width:100%;max-width:100%}
+.screen{position:relative;background:var(--screen);border-radius:10px;box-shadow:0 18px 40px -14px var(--glow);overflow:hidden;aspect-ratio:16/9;width:100%;max-width:100%}
 .screen iframe,.screen video,.screen #yt{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--screen)}
 .screen .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--cap-orig);font-size:.9rem}
 .cap{position:absolute;left:4%;right:4%;bottom:15%;display:grid;justify-items:center;gap:4px;pointer-events:none;text-align:center;z-index:2}
@@ -85,11 +100,11 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .mono{font-family:var(--f-mono);font-size:.8rem;font-variant-numeric:tabular-nums}
 
-.list{display:grid;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.cue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;background:transparent;font:inherit;color:inherit;width:100%}
-.cue:last-child{border-bottom:0}
+.list{display:grid;gap:6px;max-height:420px;overflow:auto;padding:2px}
+.cue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:left;background:var(--surface);font:inherit;color:inherit;width:100%}
+
 .cue:hover{background:var(--surface-2)}
-.cue.now{background:var(--accent-soft)}
+.cue.now{background:var(--accent-soft);border-color:var(--accent)}
 .cue time{font-family:var(--f-mono);font-size:.74rem;color:var(--muted);grid-row:span 2;padding-top:3px;font-variant-numeric:tabular-nums}
 .cue .t{font-weight:500} .cue .o{font-size:.8rem;color:var(--muted)}
 .empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:.88rem}
@@ -128,7 +143,7 @@ details.adv summary{font-weight:700}
 .hist-open .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .hist-open .txt{display:grid;min-width:0}
 .btn.icon{min-width:36px;padding-inline:8px}
-.btn.icon.on{color:var(--warn,#B7791F);border-color:currentColor}
+.btn.icon.on{color:var(--warn);border-color:currentColor}
 @media (max-width:420px){.hist-open .thumb{width:72px}}
 .hist-open:hover{background:var(--surface-2)}
 .hist-open .t{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4}
@@ -147,8 +162,14 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v21</span></h1>
-    <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v22</span></h1>
+    <div class="hdr-right">
+      <div class="looks" role="group" aria-label="見た目">
+        <button type="button" data-look="theater" aria-pressed="false">鑑賞</button>
+        <button type="button" data-look="study" aria-pressed="false">学習</button>
+      </div>
+      <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ ↗</a>
+    </div>
   </header>
 
   <div class="status ok" id="update" hidden>
@@ -988,13 +1009,26 @@ try{ const cs=JSON.parse(store.get("jp-capstyle")||"null"); if(cs){ $("#cap-colo
 ["#cap-color","#cap-bg","#cap-pos"].forEach(id=>$(id).addEventListener("change",applyCapStyle));
 applyCapStyle();
 
+/* ---------- looks: theater (enjoy) / study (learn) ---------- */
+function markLook(){ const l=document.documentElement.getAttribute("data-look"); $("#theme-color")?.setAttribute("content", l==="theater"?"#17130E":"#F6F7F4"); document.querySelectorAll(".looks [data-look]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.look===l))); }
+function setLook(l){
+  document.documentElement.setAttribute("data-look",l); store.set("jp-look",l); markLook();
+  // each look brings its own subtitle defaults; the viewer can still change them afterwards
+  if(l==="theater"){ $("#mode").value="t"; $("#cap-bg").value="none"; $("#cap-color").value="white"; }
+  else { $("#mode").value="to"; $("#cap-bg").value="dark"; $("#cap-color").value="white"; }
+  applyCapStyle(); lastKey=""; tick();
+}
+document.querySelectorAll(".looks [data-look]").forEach(b=>b.addEventListener("click",()=>setLook(b.dataset.look)));
+markLook();
+try{ if(!localStorage.getItem("jp-look")) matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{ if(!store.get("jp-look")){ document.documentElement.setAttribute("data-look",e.matches?"theater":"study"); markLook(); } }); }catch(e){}
+
 /* settings placement: on top while no key is saved */
 const setPanel=$("#settings").closest("section");
 function showSettings(scroll){ if(!apiKey()) $(".wrap").insertBefore(setPanel,$(".grid")); $("#settings").open=true; if(scroll) setPanel.scrollIntoView({behavior:"smooth",block:"start"}); }
 function tuckSettings(){ $("#side").append(setPanel); $("#settings").open=false; }
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v21";
+const APP_VERSION="v22";
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
     const v=(await r.text()).trim(); if(v && v!==APP_VERSION) $("#update").hidden=false; }catch(e){}
