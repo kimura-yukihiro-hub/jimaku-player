@@ -388,7 +388,8 @@ async function listModels(){
     const sel=$("#model"); sel.replaceChildren();
     for(const n of ms){ const o=document.createElement("option"); o.value=n; o.textContent=n; sel.append(o); }
     const saved=store.get("jp-model");
-    const pick = (saved&&ms.includes(saved)) ? saved : (ms.find(n=>/flash/.test(n)&&!/lite/.test(n))||ms[0]);
+    const stable = ["gemini-2.5-flash","gemini-flash-latest"].find(n=>ms.includes(n));
+    const pick = (saved&&ms.includes(saved)) ? saved : (stable||ms.find(n=>/flash/.test(n)&&!/lite/.test(n))||ms[0]);
     if(pick) sel.value=pick;
     $("#key-state").replaceChildren(); const ok=document.createElement("span"); ok.className="key-ok"; ok.textContent="✓ キーは使えます"; $("#key-state").append(ok);
     return true;
