@@ -127,10 +127,13 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v18</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v19</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
+  <div class="status ok" id="update" hidden>
+    新しい版があります。<button class="btn sm" id="update-btn">更新する</button>
+  </div>
   <div class="grid">
     <div class="col">
       <section class="panel" aria-labelledby="h-video">
@@ -833,6 +836,16 @@ $("#full-save").addEventListener("click",()=>{ const a=document.createElement("a
 const setPanel=$("#settings").closest("section");
 function showSettings(scroll){ if(!apiKey()) $(".wrap").insertBefore(setPanel,$(".grid")); $("#settings").open=true; if(scroll) setPanel.scrollIntoView({behavior:"smooth",block:"start"}); }
 function tuckSettings(){ $("#side").append(setPanel); $("#settings").open=false; }
+
+/* update check: version.txt is fetched without cache, so a newer release shows a banner */
+const APP_VERSION="v19";
+async function checkUpdate(){
+  try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+    const v=(await r.text()).trim(); if(v && v!==APP_VERSION) $("#update").hidden=false; }catch(e){}
+}
+$("#update-btn").addEventListener("click",()=>{ const u=new URL(location.href); u.searchParams.set("r",Date.now()); location.replace(u.toString()); });
+checkUpdate();
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(); });
 
 /* init */
 const sel=$("#target"); for(const [l,c] of LANGS) sel.append(new Option(l,c)); sel.value=store.get("jp-target")||"ja";
