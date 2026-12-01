@@ -106,7 +106,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v12</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v13</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -383,19 +383,20 @@ function geminiError(status, body){
   const msg=(body&&body.error&&body.error.message)||"";
   if(status===400 && /API key/i.test(msg)) return "APIキーが正しくありません。設定で貼り直してください。";
   if(status===403) return "このAPIキーでは使えません（権限がありません）。AI Studioで作ったキーか確認してください。";
-  if(status===429) return "Geminiの無料枠の上限に達しました。しばらく待ってからやり直すか、設定で別のモデル（Flash など）を選んでください。";
+  if(status===429) return "Geminiの無料枠の上限に達しました。1分あたりの上限なら少し待てば、1日の上限なら日本時間の17時ごろ（米国太平洋時間の0時）に戻ります。\n詳細："+msg;
   if(status===404) return "選んだモデルが見つかりません。設定で別のモデルを選んでください。";
   if(status===503) return "Geminiが混み合っています（503）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
   if(status>=500) return "Gemini側でエラーが起きました（"+status+"）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
   return "Geminiでエラーが起きました（"+status+"）："+msg;
 }
-let lastFallback="";
+let lastFallback="", goodModel="";
 /* Interactions API (the current Gemini API surface). input: [{type:"text",text}, {type:"video",uri,mime_type?}] */
 async function gemini(input, {signal}={}){
   const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
-  // When the chosen model is overloaded (503), fall back once to each of a few other models.
+  // When a model is overloaded (503) or out of free quota (429), try the next one; each model has its own free quota.
   const avail=[...$("#model").options].map(o=>o.value);
-  const models=[modelId(), ...["gemini-3.8-flash","gemini-flash-latest","gemini-3.7-flash","gemini-3.5-flash"].filter(m=>avail.includes(m))]
+  const fallbacks=["gemini-3.5-flash","gemini-3.8-flash","gemini-flash-latest","gemini-3.7-flash","gemini-3.6-flash","gemini-4-hydrogen","gemini-3.5-flash-lite","gemini-flash-lite-latest","gemini-3.1-flash-lite"];
+  const models=[goodModel, modelId(), ...fallbacks.filter(m=>avail.includes(m))]
     .filter((m,i,a)=>m&&a.indexOf(m)===i);
   let r, data, used;
   for(const m of models){
@@ -403,9 +404,10 @@ async function gemini(input, {signal}={}){
     try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({model:m, input, generation_config:{max_output_tokens:65536}}),signal}); }
     catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
     data=await r.json().catch(()=>null);
-    if(r.status!==503) break;
+    if(r.status!==503 && r.status!==429) break;
   }
   if(!r.ok) throw {user:geminiError(r.status,data)+(models.length>1?`\n（${models.join("、")} を順に試しました）`:"")};
+  goodModel=used;
   if(used!==modelId()) lastFallback=used;
   const texts=[];
   for(const st of (data?.steps||[])){ if(st?.type!=="model_output") continue; for(const c of (st.content||[])) if(c?.type==="text"&&c.text) texts.push(c.text); }
@@ -497,7 +499,7 @@ async function doTranscribe(say){
     for(let i=0;i<orig.length-1;i++) if(orig[i].end>orig[i+1].start) orig[i].end=orig[i+1].start;
     saveSubs(); renderAll();
     if(!orig.length){ say("err","話し声が見つかりませんでした。"); return false; }
-    say("ok",`文字起こしができました（${orig.length}行）。`+(lastFallback?`\n選んだモデルが混み合っていたため、${lastFallback} を使いました。`:"")); lastFallback="";
+    say("ok",`文字起こしができました（${orig.length}行）。`+(lastFallback?`\n選んだモデルが使えなかったため、${lastFallback} を使いました。`:"")); lastFallback="";
     return true;
   }catch(e){
     if(e?.name==="AbortError") say("","中止しました。");
