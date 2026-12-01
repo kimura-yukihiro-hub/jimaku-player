@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v4</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v5</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -365,7 +365,7 @@ async function gemini(input, {signal}={}){
   const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
   const body={model:modelId(), input, generation_config:{max_output_tokens:65536}};
   let r;
-  try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key,"Api-Revision":"2026-05-20"},body:JSON.stringify(body),signal}); }
+  try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal}); }
   catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
   const data=await r.json().catch(()=>null);
   if(!r.ok) throw {user:geminiError(r.status,data)};
