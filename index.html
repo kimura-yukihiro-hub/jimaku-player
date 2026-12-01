@@ -228,19 +228,85 @@ details.more[open]{display:grid;gap:10px}
   header a{display:inline-block;padding-block:10px}
   details summary{padding-block:10px}
 }
+
+/* ===== v33 layout: watch screen ===== */
+header{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.grid{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"src" "stage" "tools" "tabs" "recent" "adv"}
+.area-src{grid-area:src}.area-stage{grid-area:stage}.area-tools{grid-area:tools}.area-tabs{grid-area:tabs}.area-recent{grid-area:recent}.area-adv{grid-area:adv}
+.grid.nosrc{grid-template-areas:"src" "recent" "adv"}
+.grid.nosrc .area-stage,.grid.nosrc .area-tools,.grid.nosrc .area-tabs{display:none}
+@media (min-width:1000px){
+  .grid{grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr);
+    grid-template-areas:"src tabs" "stage tabs" "tools tabs" "recent tabs" "adv tabs"}
+  .grid.nosrc{grid-template-columns:minmax(0,760px);justify-content:center;grid-template-areas:"src" "recent" "adv"}
+  .stage{position:static}
+  .area-tabs{position:sticky;top:16px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;min-height:0}
+  .area-tabs .pane{flex:1;min-height:0;overflow:auto}
+  .area-tabs .list,.area-tabs .vocab,.area-tabs .fulltext{max-height:none}
+}
+h2{font-size:1.05rem}
+/* source: full form or one line */
+.src-full{display:grid;gap:12px}
+.src-mini{display:flex;align-items:center;gap:10px;min-width:0}
+.src-kind{flex:none;font-size:.72rem;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.src-title{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel.compact{padding:8px 10px 8px 14px}
+/* toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.tgroup{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+.ibtn:hover{background:var(--surface-2)}
+.ibtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.ibtn:disabled{opacity:.45;cursor:default}
+.ibtn svg{width:20px;height:20px;flex:none}
+.aa{font-family:var(--f-display);font-weight:700;font-size:1rem;letter-spacing:.02em}
+select.tsel{height:44px;border-radius:999px;padding:0 12px;font-size:.85rem;font-weight:700;background:var(--surface);border:1px solid var(--line)}
+/* make area */
+.make{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.make-new{display:grid;gap:10px}
+.make-done{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+.chip.ok{color:var(--ok);border-color:currentColor}
+.panel.area-tools{gap:14px}
+/* one segmented style */
+.seg.pill{display:flex;gap:3px;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+.seg.pill button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;min-height:36px;white-space:nowrap}
+.seg.pill button[aria-selected="true"],.seg.pill button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+:root[data-look="theater"] .seg.pill button[aria-selected="true"],:root[data-look="theater"] .seg.pill button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.seg.pill.looks,.seg.pill.mini-seg{flex:none}
+.seg.pill.tabs button{padding-inline:8px}
+/* one disclosure style */
+details > summary{list-style:none;cursor:pointer;color:var(--accent);font-weight:700;font-size:.92rem;display:flex;align-items:center;gap:8px;min-height:36px}
+details > summary::-webkit-details-marker{display:none}
+details > summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+details[open] > summary::before{transform:rotate(45deg)}
+details.dis[open]{display:grid;gap:10px}
+.guide details > summary{color:var(--ink)}
+/* bottom sheet on phones */
+dialog.sheet{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 48px)}
+dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
+@media (max-width:600px){
+  dialog.sheet{margin:auto 0 0;width:100%;max-width:100%;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+.look-grid{margin-top:0}
+/* theater: fewer boxes, the video carries the page */
+:root[data-look="theater"] .panel{background:transparent;border-color:transparent;padding-inline:2px}
+:root[data-look="theater"] .panel.area-tabs{background:var(--surface);border-color:var(--line);padding-inline:14px}
+@media (prefers-reduced-motion:reduce){ details > summary::before{transition:none} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v32</span></h1>
-    <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v33</span></h1>
     <div class="hdr-right">
-      <div class="looks" role="group" aria-label="見た目">
+      <div class="seg pill looks" role="group" aria-label="見た目">
         <button type="button" data-look="theater" aria-pressed="false">鑑賞</button>
         <button type="button" data-look="study" aria-pressed="false">学習</button>
       </div>
-      <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ ↗</a>
+      <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     </div>
   </header>
 
@@ -249,11 +315,13 @@ details.more[open]{display:grid;gap:10px}
     <button type="button" class="btn sm primary" id="update-btn">更新する</button>
     <button type="button" class="btn sm ghost" id="update-later">あとで</button>
   </div>
-  <div class="grid">
-    <div class="col" id="main">
-      <section class="panel" aria-labelledby="h-video">
-        <h2 id="h-video"><span class="n">1</span>動画を開く</h2>
-        <div class="seg" role="tablist" aria-label="動画の種類">
+
+  <div class="grid nosrc" id="grid">
+    <!-- source: full form, or one line once a video is open -->
+    <section class="panel area-src" id="src-panel" aria-label="動画を開く">
+      <div id="src-full" class="src-full">
+        <h2 id="h-video">動画を開く</h2>
+        <div class="seg pill" role="tablist" aria-label="動画の種類">
           <button role="tab" aria-selected="true" data-src="yt">YouTube</button>
           <button role="tab" aria-selected="false" data-src="file">手元の動画ファイル</button>
         </div>
@@ -266,240 +334,260 @@ details.more[open]{display:grid;gap:10px}
           <input id="file-video" type="file" accept="video/*,audio/*" hidden>
           <span class="note" id="file-name"></span>
         </div>
-      </section>
+      </div>
+      <div id="src-mini" class="src-mini" hidden>
+        <span class="src-kind" id="src-kind">YouTube</span>
+        <span class="src-title" id="src-title"></span>
+        <button type="button" class="btn sm" id="src-change">別の動画</button>
+      </div>
+    </section>
 
-      <div class="stage" id="stage">
-        <div class="screen" id="screen">
-          <div class="ph" id="ph">YouTubeのURLを貼るか、動画ファイルを選んでください。</div>
-          <div id="yt" hidden></div>
-          <video id="video" playsinline controls hidden></video>
-          <div class="cap" id="cap"></div>
-          <button class="btn sm exit-big" id="exit-big">閉じる</button>
+    <div class="stage area-stage" id="stage">
+      <div class="screen" id="screen">
+        <div class="ph" id="ph">YouTubeのURLを貼るか、動画ファイルを選んでください。</div>
+        <div id="yt" hidden></div>
+        <video id="video" playsinline controls hidden></video>
+        <div class="cap" id="cap"></div>
+        <button class="btn sm exit-big" id="exit-big">閉じる</button>
+      </div>
+    </div>
+
+    <section class="panel area-tools" id="tools-panel" aria-label="再生の操作と字幕づくり">
+      <div class="toolbar" role="toolbar" aria-label="再生の操作">
+        <div class="tgroup">
+          <button type="button" class="ibtn" id="prev-cue" aria-label="前の字幕へ" title="前の字幕へ"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v14L8 12z" fill="currentColor" stroke="none"/><path d="M6 5v14"/></svg></button>
+          <button type="button" class="ibtn wide" id="loop" aria-pressed="false" title="今の字幕をくり返す"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>くり返し</span></button>
+          <button type="button" class="ibtn" id="next-cue" aria-label="次の字幕へ" title="次の字幕へ"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14l11-7z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg></button>
+        </div>
+        <div class="tgroup">
+          <select id="speed" class="tsel" aria-label="再生速度" title="再生速度">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1">1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+          </select>
+          <select id="mode" class="tsel" aria-label="表示する字幕" title="表示する字幕">
+            <option value="t">翻訳</option>
+            <option value="to">翻訳＋原文</option>
+            <option value="o">原文</option>
+            <option value="n">字幕なし</option>
+          </select>
+          <button type="button" class="ibtn" id="look-open" aria-label="字幕の見た目・ずれ調整" title="字幕の見た目・ずれ調整"><span class="aa">Aa</span></button>
+          <button type="button" class="ibtn" id="fs" aria-label="全画面" title="全画面"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         </div>
       </div>
 
-      <section class="panel" aria-label="再生の操作と字幕づくり">
-        <div class="tools">
-          <div class="row">
-            <select id="mode" aria-label="表示する字幕">
-              <option value="t">翻訳字幕</option>
-              <option value="to">翻訳＋原文</option>
-              <option value="o">原文のみ</option>
-              <option value="n">字幕なし</option>
-            </select>
-            <button class="btn sm" id="fs">全画面</button>
-          </div>
-          <div class="row nav">
-            <button class="btn sm" id="prev-cue" aria-label="前の字幕へ">◀ 前</button>
-            <button class="btn sm" id="loop" aria-pressed="false">1文くり返し</button>
-            <button class="btn sm" id="next-cue" aria-label="次の字幕へ">次 ▶</button>
-            <select id="speed" aria-label="再生速度">
-              <option value="0.5">0.5倍</option>
-              <option value="0.75">0.75倍</option>
-              <option value="1">1倍</option>
-              <option value="1.25">1.25倍</option>
-              <option value="1.5">1.5倍</option>
-            </select>
-          </div>
+      <div id="words-wrap" class="words-wrap" hidden>
+        <div class="row">
+          <span class="lbl">単語を調べる</span>
+          <button type="button" class="btn sm" id="speak-line">文を聞く</button>
+          <button type="button" class="btn sm" id="explain-line">文を解説</button>
         </div>
-        <div id="words-wrap" class="words-wrap" hidden>
-          <div class="row">
-            <span class="lbl">単語を調べる</span>
-            <button type="button" class="btn sm" id="speak-line">文を聞く</button>
-            <button type="button" class="btn sm" id="explain-line">文を解説</button>
-          </div>
-          <div class="words" id="words"></div>
-          <div class="wcard" id="word-card" hidden>
-            <div class="row" style="justify-content:space-between"><span class="lbl">調べた結果</span><button type="button" class="btn sm" id="word-close">閉じる</button></div>
-            <div class="status" id="word-status" hidden></div>
-            <div class="wbody" id="word-body"></div>
-          </div>
+        <div class="words" id="words"></div>
+        <div class="wcard" id="word-card" hidden>
+          <div class="row" style="justify-content:space-between"><span class="lbl">調べた結果</span><button type="button" class="btn sm" id="word-close">閉じる</button></div>
+          <div class="status" id="word-status" hidden></div>
+          <div class="wbody" id="word-body"></div>
         </div>
-        <details class="more" id="look">
-          <summary>字幕の見た目・ずれ調整</summary>
-          <div class="look-grid">
-            <label class="lbl" for="cap-color">文字の色</label>
-            <select id="cap-color">
-              <option value="white">白</option>
-              <option value="yellow">黄色</option>
-              <option value="cyan">水色</option>
-            </select>
-            <label class="lbl" for="cap-bg">背景</label>
-            <select id="cap-bg">
-              <option value="dark">濃い</option>
-              <option value="light">うすい</option>
-              <option value="none">なし（縁取り）</option>
-            </select>
-            <label class="lbl" for="cap-pos">位置</label>
-            <select id="cap-pos">
-              <option value="bottom">下</option>
-              <option value="top">上</option>
-            </select>
-            <span class="lbl">大きさ</span>
-            <div class="row">
-              <button class="btn sm" id="size-minus" aria-label="字幕を小さく">A−</button>
-              <button class="btn sm" id="size-plus" aria-label="字幕を大きく">A＋</button>
-            </div>
-            <label class="lbl study-only" for="cap-read">読み方</label>
-            <div class="row study-only">
-              <select id="cap-read">
-                <option value="none">なし</option>
-                <option value="romaji">ローマ字</option>
-                <option value="kana">カタカナ</option>
-              </select>
-              <button type="button" class="btn sm" id="read-make" hidden>読み方を作る</button>
-            </div>
-            <span class="lbl">ずれ</span>
-            <div class="row">
-              <button class="btn sm" id="off-minus" aria-label="字幕を0.5秒早く">−</button>
-              <span class="mono" id="off-val">±0.0秒</span>
-              <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋</button>
-            </div>
-          </div>
-          <div class="status study-only" id="status-read" hidden></div>
-          <p class="note study-only" style="margin-top:6px">読み方は学習モードだけで、原文の下に表示されます。実際の発音に近い書き方ですが、あくまで目安です。</p>
-        </details>
-        <p class="note kbd-help">キー操作：スペース＝再生／停止　← →＝前後の字幕　R＝1文くり返し　F＝全画面</p>
-        <div class="mainact">
-          <h2><span class="n">2</span>字幕を作る</h2>
+      </div>
+
+      <div class="make" id="make">
+        <div id="make-new" class="make-new">
           <div class="row">
             <label class="lbl" for="target">翻訳先</label>
             <select id="target"></select>
           </div>
           <div class="row">
             <button class="btn primary grow" id="make-all">字幕を作る（文字起こし → 翻訳）</button>
-            <button class="btn" id="stop" hidden>中止</button>
           </div>
-          <div class="bar" id="bar-main" hidden role="progressbar" aria-label="処理中"><i></i></div>
-          <div class="status" id="status-main" hidden></div>
         </div>
-      </section>
+        <div id="make-done" class="make-done" hidden>
+          <span class="chip ok" id="make-chip">✓ 字幕あり</span>
+          <button type="button" class="btn sm" id="make-change">別の言語で作る</button>
+        </div>
+        <div class="row" id="stop-row"><button class="btn" id="stop" hidden>中止</button></div>
+        <div class="bar" id="bar-main" hidden role="progressbar" aria-label="処理中"><i></i></div>
+        <div class="status" id="status-main" hidden></div>
+      </div>
+    </section>
 
-      <section class="panel" aria-label="字幕一覧・要約・全文翻訳">
-        <div class="seg tabs" role="tablist" aria-label="表示する内容">
-          <button role="tab" aria-selected="true" data-tabbtn="list" aria-controls="pane-list">字幕一覧</button>
-          <button role="tab" aria-selected="false" data-tabbtn="sum" aria-controls="pane-sum">要約</button>
-          <button role="tab" aria-selected="false" data-tabbtn="full" aria-controls="pane-full">全文翻訳</button>
-          <button role="tab" aria-selected="false" data-tabbtn="vocab" aria-controls="pane-vocab">単語帳</button>
-        </div>
-        <div id="pane-list" role="tabpanel" data-pane="list">
-          <div class="row list-bar">
-            <div class="mini-seg" id="list-src" role="group" aria-label="一覧に出す字幕" hidden>
-              <button type="button" data-listsrc="trans">翻訳字幕</button>
-              <button type="button" data-listsrc="orig">原文</button>
-            </div>
-            <button type="button" class="btn sm" id="list-edit" aria-pressed="false" hidden>字幕を直す</button>
+    <section class="panel area-tabs" id="tabs-panel" aria-label="字幕一覧・要約・全文翻訳">
+      <div class="seg pill tabs" role="tablist" aria-label="表示する内容">
+        <button role="tab" aria-selected="true" data-tabbtn="list" aria-controls="pane-list">字幕一覧</button>
+        <button role="tab" aria-selected="false" data-tabbtn="sum" aria-controls="pane-sum">要約</button>
+        <button role="tab" aria-selected="false" data-tabbtn="full" aria-controls="pane-full">全文翻訳</button>
+        <button role="tab" aria-selected="false" data-tabbtn="vocab" aria-controls="pane-vocab">単語帳</button>
+      </div>
+      <div id="pane-list" class="pane" role="tabpanel" data-pane="list">
+        <div class="row list-bar">
+          <div class="seg pill mini-seg" id="list-src" role="group" aria-label="一覧に出す字幕" hidden>
+            <button type="button" data-listsrc="trans">翻訳字幕</button>
+            <button type="button" data-listsrc="orig">原文</button>
           </div>
-          <p class="note" id="list-help" hidden>文を直すと自動で保存されます。時刻は0.1秒ずつ調整できます。「分割」は、入力欄で分けたい位置にカーソルを置いてから押してください。</p>
-          <div class="list" id="list"></div>
+          <button type="button" class="btn sm" id="list-edit" aria-pressed="false" hidden>字幕を直す</button>
         </div>
-        <div id="pane-sum" role="tabpanel" data-pane="sum" hidden>
-          <div class="pane-in">
-            <div class="row"><button class="btn" id="sum-make">要約を作る</button><span class="note">翻訳先の言語で、要点と章ごとの要約を作ります</span></div>
-            <div class="status" id="status-sum" hidden></div>
-            <div class="sum" id="sum"></div>
-          </div>
+        <p class="note" id="list-help" hidden>文を直すと自動で保存されます。時刻は0.1秒ずつ調整できます。「分割」は、入力欄で分けたい位置にカーソルを置いてから押してください。</p>
+        <div class="list" id="list"></div>
+      </div>
+      <div id="pane-sum" class="pane" role="tabpanel" data-pane="sum" hidden>
+        <div class="pane-in">
+          <div class="row"><button class="btn" id="sum-make">要約を作る</button><span class="note">翻訳先の言語で、要点と章ごとの要約を作ります</span></div>
+          <div class="status" id="status-sum" hidden></div>
+          <div class="sum" id="sum"></div>
         </div>
-        <div id="pane-full" role="tabpanel" data-pane="full" hidden>
-          <div class="pane-in">
-            <div class="row"><button class="btn" id="full-make">全文翻訳を作る</button><span class="note">話した内容を、段落に分けた読みやすい文章にします</span></div>
-            <div class="status" id="status-full" hidden></div>
-            <div class="fulltext" id="full"></div>
-            <div class="row"><button class="btn sm" id="full-copy">コピー</button><button class="btn sm" id="full-save">テキストで保存（.txt）</button></div>
-          </div>
+      </div>
+      <div id="pane-full" class="pane" role="tabpanel" data-pane="full" hidden>
+        <div class="pane-in">
+          <div class="row"><button class="btn" id="full-make">全文翻訳を作る</button><span class="note">話した内容を、段落に分けた読みやすい文章にします</span></div>
+          <div class="status" id="status-full" hidden></div>
+          <div class="fulltext" id="full"></div>
+          <div class="row"><button class="btn sm" id="full-copy">コピー</button><button class="btn sm" id="full-save">テキストで保存（.txt）</button></div>
         </div>
-        <div id="pane-vocab" role="tabpanel" data-pane="vocab" hidden>
-          <div class="pane-in">
-            <div class="status" id="status-vocab" hidden></div>
-            <div id="vocab-main" class="pane-in">
-              <div class="quiz-start">
-                <div class="row">
-                  <button type="button" class="btn primary" id="quiz-start">テストする</button>
-                  <select id="quiz-dir" aria-label="出題の向き">
-                    <option value="word">単語 → 意味</option>
-                    <option value="meaning">意味 → 単語</option>
-                  </select>
-                </div>
-                <span class="note" id="quiz-due"></span>
-              </div>
+      </div>
+      <div id="pane-vocab" class="pane" role="tabpanel" data-pane="vocab" hidden>
+        <div class="pane-in">
+          <div class="status" id="status-vocab" hidden></div>
+          <div id="vocab-main" class="pane-in">
+            <div class="quiz-start">
               <div class="row">
-                <input id="vocab-q" type="search" class="grow" placeholder="単語・意味・例文で探す" aria-label="単語帳を探す" autocomplete="off">
-                <button type="button" class="btn sm" id="vocab-this" aria-pressed="false">この動画だけ</button>
+                <button type="button" class="btn primary" id="quiz-start">テストする</button>
+                <select id="quiz-dir" aria-label="出題の向き">
+                  <option value="word">単語 → 意味</option>
+                  <option value="meaning">意味 → 単語</option>
+                </select>
               </div>
-              <div class="row"><span class="note" id="vocab-count"></span><button type="button" class="btn sm" id="vocab-csv">CSVで保存</button></div>
-              <div class="vocab" id="vocab"></div>
+              <span class="note" id="quiz-due"></span>
             </div>
-            <div class="quiz" id="quiz" hidden>
-              <div class="row" style="justify-content:space-between"><span class="lbl" id="quiz-progress"></span><button type="button" class="btn sm" id="quiz-quit">やめる</button></div>
-              <div class="quiz-body" id="quiz-body"></div>
+            <div class="row">
+              <input id="vocab-q" type="search" class="grow" placeholder="単語・意味・例文で探す" aria-label="単語帳を探す" autocomplete="off">
+              <button type="button" class="btn sm" id="vocab-this" aria-pressed="false">この動画だけ</button>
             </div>
+            <div class="row"><span class="note" id="vocab-count"></span><button type="button" class="btn sm" id="vocab-csv">CSVで保存</button></div>
+            <div class="vocab" id="vocab"></div>
+          </div>
+          <div class="quiz" id="quiz" hidden>
+            <div class="row" style="justify-content:space-between"><span class="lbl" id="quiz-progress"></span><button type="button" class="btn sm" id="quiz-quit">やめる</button></div>
+            <div class="quiz-body" id="quiz-body"></div>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <div class="col" id="side">
-      <section class="panel" aria-labelledby="h-hist">
-        <h2 id="h-hist">最近の動画</h2>
-        <div id="hist-tools" class="row" hidden>
-          <input id="hist-q" type="search" class="grow" placeholder="タイトルで探す" aria-label="最近の動画をタイトルで探す" autocomplete="off">
-          <button class="btn sm" id="hist-fav" aria-pressed="false">★ お気に入りだけ</button>
+    <section class="panel area-recent" aria-labelledby="h-hist">
+      <h2 id="h-hist">最近の動画</h2>
+      <div id="hist-tools" class="row" hidden>
+        <input id="hist-q" type="search" class="grow" placeholder="タイトルで探す" aria-label="最近の動画をタイトルで探す" autocomplete="off">
+        <button class="btn sm" id="hist-fav" aria-pressed="false">★ お気に入りだけ</button>
+      </div>
+      <div class="hist" id="hist"></div>
+      <details class="dis">
+        <summary>まとめて削除</summary>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="hist-del-old">30日より前を削除</button>
+          <button class="btn sm" id="hist-del-all">お気に入り以外をすべて削除</button>
         </div>
-        <div class="hist" id="hist"></div>
-        <details class="more">
-          <summary>まとめて削除</summary>
-          <div class="row" style="margin-top:8px">
-            <button class="btn sm" id="hist-del-old">30日より前を削除</button>
-            <button class="btn sm" id="hist-del-all">お気に入り以外をすべて削除</button>
-          </div>
-          <p class="note">お気に入り（★）は削除されません。削除すると、その動画の字幕・要約・全文翻訳も消えます。</p>
-        </details>
-        <div class="status" id="status-hist" hidden></div>
-      </section>
+        <p class="note">お気に入り（★）は削除されません。削除すると、その動画の字幕・要約・全文翻訳も消えます。</p>
+      </details>
+      <div class="status" id="status-hist" hidden></div>
+    </section>
 
-      <section class="panel" aria-labelledby="h-adv">
-        <details class="adv">
-          <summary id="h-adv">詳しい操作（文字起こしだけ・翻訳だけ・字幕の読み込みと保存）</summary>
-          <div class="adv-in">
-            <div class="sub">
-              <h3>文字起こしだけする</h3>
-              <p class="note">元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
-              <button class="btn" id="transcribe">文字起こしする</button>
-              <div class="bar" id="bar" hidden role="progressbar" aria-label="処理中"><i></i></div>
-              <div class="status" id="status" hidden></div>
-            </div>
-            <div class="sub">
-              <h3>翻訳だけする</h3>
-              <p class="note">翻訳先は、「字幕を作る」の「翻訳先」で選んだ言語になります。</p>
-              <button class="btn" id="tr-gemini">Geminiで翻訳する</button>
-            </div>
-            <div class="sub">
-              <h3>字幕スタジオ（Claude）で翻訳する・字幕を貼る</h3>
+    <section class="panel area-adv" aria-labelledby="h-adv">
+      <details class="dis adv">
+        <summary id="h-adv">詳しい操作</summary>
+        <p class="note">文字起こしだけ・翻訳だけのやり直し、字幕スタジオ（Claude）での翻訳、字幕の読み込みと保存</p>
+        <div class="adv-in">
+          <div class="sub">
+            <h3>文字起こしだけする</h3>
+            <p class="note">元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
+            <button class="btn" id="transcribe">文字起こしする</button>
+            <div class="bar" id="bar" hidden role="progressbar" aria-label="処理中"><i></i></div>
+            <div class="status" id="status" hidden></div>
+          </div>
+          <div class="sub">
+            <h3>翻訳だけする</h3>
+            <p class="note">翻訳先は、動画の下の「翻訳先」で選んだ言語になります。</p>
+            <button class="btn" id="tr-gemini">Geminiで翻訳する</button>
+          </div>
+          <div class="sub">
+            <h3>字幕スタジオ（Claude）で翻訳する・字幕を貼る</h3>
+            <div class="row">
               <button class="btn" id="tr-studio">字幕スタジオ（Claude）で翻訳</button>
-              <p class="note">原文の字幕がコピーされるので、字幕スタジオの「テキストを貼る」に貼って実行し、「字幕をコピー」で戻ってきて下に貼ってください。</p>
-              <textarea id="paste-tr" placeholder="翻訳字幕（SRT）をここに貼る。AI Studioで作った原文の字幕を貼って「原文として使う」こともできます"></textarea>
-              <div class="row">
-                <button class="btn sm" id="use-tr">翻訳字幕として使う</button>
-                <button class="btn sm" id="use-orig">原文として使う</button>
-                <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
-                <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
-              </div>
-              <div class="status" id="status2" hidden></div>
+              <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオを開く ↗</a>
             </div>
-            <div class="sub">
-              <h3>字幕を保存する</h3>
-              <div class="row">
-                <button class="btn sm" id="dl-orig">原文の字幕（.srt）</button>
-                <button class="btn sm" id="dl-tr">翻訳字幕（.srt）</button>
-                <button class="btn sm" id="dl-both">翻訳＋原文の2段（.srt）</button>
-              </div>
+            <p class="note">原文の字幕がコピーされるので、字幕スタジオの「テキストを貼る」に貼って実行し、「字幕をコピー」で戻ってきて下に貼ってください。</p>
+            <textarea id="paste-tr" placeholder="翻訳字幕（SRT）をここに貼る。AI Studioで作った原文の字幕を貼って「原文として使う」こともできます"></textarea>
+            <div class="row">
+              <button class="btn sm" id="use-tr">翻訳字幕として使う</button>
+              <button class="btn sm" id="use-orig">原文として使う</button>
+              <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
+              <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
+            </div>
+            <div class="status" id="status2" hidden></div>
+          </div>
+          <div class="sub">
+            <h3>字幕を保存する</h3>
+            <div class="row">
+              <button class="btn sm" id="dl-orig">原文の字幕（.srt）</button>
+              <button class="btn sm" id="dl-tr">翻訳字幕（.srt）</button>
+              <button class="btn sm" id="dl-both">翻訳＋原文の2段（.srt）</button>
             </div>
           </div>
-        </details>
-      </section>
-    </div>
+        </div>
+      </details>
+    </section>
   </div>
 </div>
+
+<dialog id="look-dlg" class="sheet" aria-labelledby="h-look">
+  <div class="dlg-head">
+    <h2 id="h-look">字幕の見た目・ずれ</h2>
+    <button type="button" class="btn sm" id="look-close">閉じる</button>
+  </div>
+  <div class="dlg-body">
+    <div class="look-grid">
+      <label class="lbl" for="cap-color">文字の色</label>
+      <select id="cap-color">
+        <option value="white">白</option>
+        <option value="yellow">黄色</option>
+        <option value="cyan">水色</option>
+      </select>
+      <label class="lbl" for="cap-bg">背景</label>
+      <select id="cap-bg">
+        <option value="dark">濃い</option>
+        <option value="light">うすい</option>
+        <option value="none">なし（縁取り）</option>
+      </select>
+      <label class="lbl" for="cap-pos">位置</label>
+      <select id="cap-pos">
+        <option value="bottom">下</option>
+        <option value="top">上</option>
+      </select>
+      <span class="lbl">大きさ</span>
+      <div class="row">
+        <button class="btn sm" id="size-minus" aria-label="字幕を小さく">A−</button>
+        <button class="btn sm" id="size-plus" aria-label="字幕を大きく">A＋</button>
+      </div>
+      <label class="lbl study-only" for="cap-read">読み方</label>
+      <div class="row study-only">
+        <select id="cap-read">
+          <option value="none">なし</option>
+          <option value="romaji">ローマ字</option>
+          <option value="kana">カタカナ</option>
+        </select>
+        <button type="button" class="btn sm" id="read-make" hidden>読み方を作る</button>
+      </div>
+      <span class="lbl">ずれ</span>
+      <div class="row">
+        <button class="btn sm" id="off-minus" aria-label="字幕を0.5秒早く">−0.5秒</button>
+        <span class="mono" id="off-val">±0.0秒</span>
+        <button class="btn sm" id="off-plus" aria-label="字幕を0.5秒遅く">＋0.5秒</button>
+      </div>
+    </div>
+    <div class="status study-only" id="status-read" hidden></div>
+    <p class="note study-only">読み方は学習モードだけで、原文の下に表示されます。実際の発音に近い書き方ですが、あくまで目安です。</p>
+  </div>
+</dialog>
 
 <dialog id="settings" aria-labelledby="h-set">
   <div class="dlg-head">
@@ -543,7 +631,7 @@ details.more[open]{display:grid;gap:10px}
       <details><summary>1. 基本の使い方</summary>
         <ol>
           <li>「動画を開く」に YouTube のURLを貼って「開く」（手元の動画は「手元の動画ファイル」から選ぶ）</li>
-          <li>「翻訳先」を選んで「字幕を作る」を押す。文字起こしから翻訳まで続けて行います（1〜数分。処理中は画面を開いたままに）</li>
+          <li>動画の下の「翻訳先」を選んで「字幕を作る」を押す。文字起こしから翻訳まで続けて行います（1〜数分。処理中は画面を開いたままに）。できあがると「✓ 日本語の字幕あり」の表示に変わり、別の言語にしたいときは「別の言語で作る」を押します</li>
           <li>動画を再生すると、翻訳字幕が重なって表示されます</li>
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
@@ -557,15 +645,13 @@ details.more[open]{display:grid;gap:10px}
       </details>
       <details><summary>3. 再生の操作</summary>
         <ul>
-          <li><b>前／次</b>：前後の字幕の場面へ移動</li>
-          <li><b>1文くり返し</b>：今の字幕の部分だけを繰り返し再生</li>
-          <li><b>再生速度</b>：0.5倍〜1.5倍</li>
-          <li><b>全画面</b>：字幕付きのまま画面いっぱいに。携帯は横向きにすると見やすくなります（YouTube の画面の中の全画面ボタンは使わないでください。字幕が消えます）</li>
+          <li>動画の下の操作バー：<b>◀／▶</b>で前後の字幕へ、<b>くり返し</b>で今の字幕をくり返し、速度、字幕の表示（翻訳／翻訳＋原文／原文／なし）、<b>Aa</b>で見た目、四角いアイコンで全画面</li>
+                              <li><b>全画面</b>：字幕付きのまま画面いっぱいに。携帯は横向きにすると見やすくなります（YouTube の画面の中の全画面ボタンは使わないでください。字幕が消えます）</li>
           <li><b>キー操作（PC）</b>：スペース＝再生／停止、← →＝前後の字幕、R＝1文くり返し、F＝全画面</li>
         </ul>
       </details>
       <details><summary>4. 字幕の見た目・ずれ</summary>
-        <p>動画の下の「字幕の見た目・ずれ調整」で、文字の色・背景・位置（上／下）・大きさを変えられます。字幕が全体的に早い・遅いときは「ずれ」で0.5秒ずつ調整します。</p>
+        <p>操作バーの「Aa」ボタンで、文字の色・背景・位置（上／下）・大きさを変えられます。字幕が全体的に早い・遅いときは「ずれ」で0.5秒ずつ調整します。</p>
       </details>
       <details><summary>5. 字幕一覧・字幕を直す</summary>
         <ul>
@@ -583,11 +669,11 @@ details.more[open]{display:grid;gap:10px}
           <li>「単語帳に追加」で保存。「文を解説」で文の組み立て、「文を聞く」「発音を聞く」で読み上げ</li>
           <li>単語帳タブの「テストする」で復習。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
           <li>「CSVで保存」で、暗記アプリなどに取り込めます</li>
-          <li>「字幕の見た目・ずれ調整」の「読み方」で、原文の下にローマ字かカタカナの読み方を出せます（「読み方を作る」で動画ごとに作成）</li>
+          <li>「Aa」ボタンの「読み方」で、原文の下にローマ字かカタカナの読み方を出せます（「読み方を作る」で動画ごとに作成）</li>
         </ul>
       </details>
       <details><summary>8. 最近の動画</summary>
-        <p>字幕を作った動画が並び、押すとすぐ開きます。☆でお気に入り（一番上に固定・自動で消えない）、検索、「まとめて削除」ができます。手元の動画ファイルは、同じファイルを選び直すと字幕が出ます。</p>
+        <p>字幕を作った動画が並び、押すとすぐ開きます。動画を開いているときは、上の「別の動画」で切り替えます。☆でお気に入り（一番上に固定・自動で消えない）、検索、「まとめて削除」ができます。手元の動画ファイルは、同じファイルを選び直すと字幕が出ます。</p>
       </details>
       <details><summary>9. 詳しい操作</summary>
         <p>「詳しい操作」を開くと、文字起こしだけ・翻訳だけのやり直し、字幕スタジオ（Claude）での翻訳、字幕ファイルの読み込み、字幕の保存（原文／翻訳／2段の .srt）ができます。</p>
@@ -647,6 +733,7 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
 let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}; // cues
+let srcExpanded=false, makeOpen=false;
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
 function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings})); touchHistory(); } }
@@ -666,7 +753,7 @@ window.onYouTubeIframeAPIReady=()=>{ ytReady=true; ytWaiters.splice(0).forEach(f
 function loadYtApi(){ return new Promise(res=>{ if(ytReady) return res(); ytWaiters.push(res);
   if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){ const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; document.head.append(s); } }); }
 async function openYt(id){
-  stopVideo(); src={type:"yt",id}; ytTitle=""; loadSubs();
+  stopVideo(); src={type:"yt",id}; ytTitle=""; loadSubs(); srcExpanded=false; makeOpen=false; renderSrc();
   $("#ph").hidden=true; $("#video").hidden=true;
   await loadYtApi();
   if(yt){ yt.loadVideoById ? yt.cueVideoById(id) : null; }
@@ -689,7 +776,7 @@ let videoUrl=null;
 function stopVideo(){ const v=$("#video"); v.pause(); }
 $("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; e.target.value="";
   if(yt){ try{ yt.pauseVideo(); }catch(_){} }
-  src={type:"file",name:f.name,size:f.size,file:f}; loadSubs();
+  src={type:"file",name:f.name,size:f.size,file:f}; loadSubs(); srcExpanded=false; makeOpen=false; renderSrc();
   if(videoUrl) URL.revokeObjectURL(videoUrl); videoUrl=URL.createObjectURL(f);
   const v=$("#video"); v.src=videoUrl; v.hidden=false; $("#ph").hidden=true; captureThumb(videoUrl, srcKey());
   const fr=document.querySelector("#screen iframe"); if(fr) fr.setAttribute("hidden","");
@@ -849,7 +936,7 @@ function renderAll(){ renderList(); lastKey=""; tick();
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
   $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
   $("#full-make").disabled=running||!orig.length; $("#full-copy").disabled=$("#full-save").disabled=!fullText?.text;
-  renderSummary(); renderFull(); renderHistory(); renderVocab(); updateReadUi();
+  renderSummary(); renderFull(); renderHistory(); renderVocab(); updateReadUi(); renderSrc(); renderMake();
   $("#words-wrap").hidden=!orig.length; if(orig.length && (!wordsCue || !orig.includes(wordsCue))) renderWords(null); }
 
 /* ---------- Gemini ---------- */
@@ -954,7 +1041,7 @@ async function keepAwake(on){
   }catch(e){ wakeLock=null; }
 }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && running) keepAwake(true); });
-function setRunning(on){ running=on; keepAwake(on); $("#stop").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; $(id).classList.toggle("busy",on); $(id+" i").style.width=""; }); renderAll(); }
+function setRunning(on){ running=on; keepAwake(on); $("#stop").hidden=!on; $("#stop-row").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; $(id).classList.toggle("busy",on); $(id+" i").style.width=""; }); renderAll(); }
 function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).classList.toggle("busy",!done); $(id+" i").style.width=done?"100%":""; }); }
 $("#stop").addEventListener("click",()=>ctl?.abort());
 async function doTranscribe(say){
@@ -1055,7 +1142,7 @@ async function doTranslate(say){
     }
     trans=parts.flat().sort((x,y)=>x.start-y.start);
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    transLang=code; trPartial=null; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。動画を再生すると字幕が表示されます。\n使ったモデル：${goodModel}`);
+    transLang=code; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。動画を再生すると字幕が表示されます。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     const kept=parts.filter(Boolean).length; const more=kept?`\n翻訳済みの部分（${kept} / ${chunks.length}区間）は保存しました。もう一度押すと続きから再開します。`:"";
@@ -1111,7 +1198,7 @@ function setLoop(on){
   if(on && a.length){ const t=curTime()-offset; const i=Math.max(0,cueIndexAt(t)); loopCue=a[i]; }
   else loopCue=null;
   $("#loop").setAttribute("aria-pressed", String(!!loopCue));
-  $("#loop").textContent = loopCue ? "くり返し中（解除）" : "1文くり返し";
+  $("#loop span").textContent = loopCue ? "くり返し中" : "くり返し";
 }
 function loopTick(){
   if(!loopCue || !src) return;
@@ -1156,7 +1243,7 @@ function touchHistory(){
 function grabTitle(){
   if(src?.type!=="yt") return;
   let t=""; try{ t=yt?.getVideoData?.()?.title||""; }catch(e){}
-  if(t && t!==ytTitle){ ytTitle=t; const h=readHist(); const it=h.find(x=>x.k===srcKey()); if(it){ it.title=t; writeHist(h); renderHistory(); } }
+  if(t && t!==ytTitle){ ytTitle=t; renderSrc(); const h=readHist(); const it=h.find(x=>x.k===srcKey()); if(it){ it.title=t; writeHist(h); renderHistory(); } }
 }
 /* small still from a local video file, a few seconds in */
 function captureThumb(url,k){
@@ -1609,6 +1696,28 @@ $("#cap-read").value=["romaji","kana"].includes(store.get("jp-read"))?store.get(
 $("#cap-read").addEventListener("change",()=>{ store.set("jp-read",$("#cap-read").value); lastKey=""; tick(); renderList(); updateReadUi(); });
 $("#read-make").addEventListener("click",makeReadings);
 
+/* ---------- watch-screen states ---------- */
+function renderSrc(){
+  const has=!!src, mini=has && !srcExpanded;
+  $("#grid").classList.toggle("nosrc",!has);
+  $("#src-full").hidden=mini; $("#src-mini").hidden=!mini; $("#src-panel").classList.toggle("compact",mini);
+  if(has){ $("#src-kind").textContent=src.type==="yt"?"YouTube":"ファイル";
+    $("#src-title").textContent = src.type==="yt" ? (ytTitle||readHist().find(x=>x.k===srcKey())?.title||"YouTube の動画") : src.name; }
+}
+$("#src-change").addEventListener("click",()=>{ srcExpanded=true; renderSrc(); $("#yt-url").focus(); });
+function renderMake(){
+  const code=$("#target").value, done=trans.length>0 && transLang===code;
+  const showNew = !done || makeOpen || running;
+  $("#make-new").hidden=!showNew; $("#make-done").hidden=showNew;
+  $("#make-chip").textContent=`✓ ${langName(transLang||code)}の字幕あり`;
+  $("#make-all").textContent = !orig.length ? "字幕を作る（文字起こし → 翻訳）" : (trans.length && transLang && transLang!==code ? `${langName(code)}に翻訳する` : "翻訳字幕を作る");
+}
+$("#make-change").addEventListener("click",()=>{ makeOpen=true; renderMake(); $("#target").focus(); });
+$("#target").addEventListener("change",()=>{ renderMake(); });
+$("#look-open").addEventListener("click",()=>{ const d=$("#look-dlg"); try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } });
+$("#look-close").addEventListener("click",()=>{ try{ $("#look-dlg").close(); }catch(e){ $("#look-dlg").removeAttribute("open"); } });
+$("#look-dlg").addEventListener("click",e=>{ if(e.target===$("#look-dlg")) $("#look-close").click(); });
+
 /* ---------- tabs under the video ---------- */
 function setTab(t){
   document.querySelectorAll("[data-tabbtn]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tabbtn===t)));
@@ -1656,7 +1765,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v32";
+const APP_VERSION="v33";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
