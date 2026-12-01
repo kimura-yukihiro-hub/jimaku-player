@@ -71,6 +71,14 @@ dialog#settings{border:1px solid var(--line);border-radius:14px;background:var(-
 dialog#settings::backdrop{background:rgba(0,0,0,.5)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
 .dlg-body{display:grid;gap:10px;padding:16px}
+.toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  width:max-content;max-width:calc(100vw - 2*max(16px,env(safe-area-inset-left,0px)));
+  display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px -8px rgba(0,0,0,.35)}
+.toast-text{font-weight:700;font-size:.9rem;white-space:nowrap}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){ .toast:not([hidden]){animation:toastin .25s ease-out} }
+@keyframes toastin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 .sub-set{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .sub-set h3{font-family:var(--f-display);font-size:.95rem;margin:0}
 .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
@@ -194,7 +202,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v26</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v27</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -205,8 +213,10 @@ details.more[open]{display:grid;gap:10px}
     </div>
   </header>
 
-  <div class="status ok" id="update" hidden>
-    新しい版があります。<button class="btn sm" id="update-btn">更新する</button>
+  <div class="toast" id="update" role="status" hidden>
+    <span class="toast-text">新しい版があります</span>
+    <button type="button" class="btn sm primary" id="update-btn">更新する</button>
+    <button type="button" class="btn sm ghost" id="update-later">あとで</button>
   </div>
   <div class="grid">
     <div class="col" id="main">
@@ -1298,12 +1308,15 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v26";
+const APP_VERSION="v27";
+let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
   try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
-    const v=(await r.text()).trim(); if(v && v!==APP_VERSION) $("#update").hidden=false; }catch(e){}
+    const v=(await r.text()).trim(); if(v && v!==APP_VERSION && v!==laterFor) $("#update").hidden=false; }catch(e){}
 }
+$("#update-later").addEventListener("click",async()=>{ $("#update").hidden=true;
+  try{ const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"}); laterFor=(await r.text()).trim(); }catch(e){} });
 $("#update-btn").addEventListener("click",()=>{ const u=new URL(location.href); u.searchParams.set("r",Date.now()); location.replace(u.toString()); });
 checkUpdate();
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(); });
