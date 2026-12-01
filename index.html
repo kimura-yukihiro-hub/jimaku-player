@@ -160,6 +160,16 @@ details.adv summary{font-weight:700}
 .chap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
 .chap time{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
 .chap span{display:grid}
+.list-bar{justify-content:space-between;margin-bottom:8px}
+.mini-seg{display:flex;gap:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.mini-seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.82rem;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer;min-height:34px}
+.mini-seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.list.editing{max-height:70vh}
+.cue.edit{grid-template-columns:minmax(0,1fr);gap:8px;cursor:default}
+.etimes{display:flex;flex-wrap:wrap;gap:8px 16px}
+.etime{display:flex;align-items:center;gap:6px}
+textarea.etext{min-height:0;font-family:var(--f-body);font-size:.95rem;line-height:1.5}
+.btn.danger{border-color:var(--err);color:var(--err)}
 .words-wrap{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .words{display:flex;flex-wrap:wrap;gap:6px}
 .word{font:inherit;font-size:.95rem;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;min-height:40px}
@@ -202,7 +212,7 @@ details.more[open]{display:grid;gap:10px}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v27</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v28</span></h1>
     <button type="button" class="gear" id="open-settings" aria-label="設定を開く"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot" id="gear-dot" hidden></span></button>
     <div class="hdr-right">
       <div class="looks" role="group" aria-label="見た目">
@@ -341,6 +351,14 @@ details.more[open]{display:grid;gap:10px}
           <button role="tab" aria-selected="false" data-tabbtn="vocab" aria-controls="pane-vocab">単語帳</button>
         </div>
         <div id="pane-list" role="tabpanel" data-pane="list">
+          <div class="row list-bar">
+            <div class="mini-seg" id="list-src" role="group" aria-label="一覧に出す字幕" hidden>
+              <button type="button" data-listsrc="trans">翻訳字幕</button>
+              <button type="button" data-listsrc="orig">原文</button>
+            </div>
+            <button type="button" class="btn sm" id="list-edit" aria-pressed="false" hidden>字幕を直す</button>
+          </div>
+          <p class="note" id="list-help" hidden>文を直すと自動で保存されます。時刻は0.1秒ずつ調整できます。「この場面を再生」で確かめながら直してください。</p>
           <div class="list" id="list"></div>
         </div>
         <div id="pane-sum" role="tabpanel" data-pane="sum" hidden>
@@ -516,7 +534,7 @@ let orig=[], trans=[], transLang="", trPartial=null; // cues
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
 function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText})); touchHistory(); } }
-function loadSubs(){ const k=srcKey(); orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; setLoop(false); if(!k) return;
+function loadSubs(){ editing=false; const k=srcKey(); orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; setLoop(false); if(!k) return;
   try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
@@ -582,8 +600,8 @@ function tick(){
   else if(mode==="to"){ add(ti>=0?trans[ti].text:"",""); add(oi>=0?orig[oi].text:"","o"); }
   else if(mode==="o") add(oi>=0?orig[oi].text:"","");
   document.querySelectorAll(".cue.now").forEach(x=>x.classList.remove("now"));
-  const li=trans.length?ti:oi; const row=document.querySelector(`.cue[data-i="${li}"]`);
-  if(row){ row.classList.add("now"); if(isPlaying()){ const L=$("#list"); L.scrollTop=Math.max(0,row.offsetTop-L.clientHeight/3); } }
+  const li=listArr()===trans?ti:oi; const row=document.querySelector(`.cue[data-i="${li}"]`);
+  if(row){ row.classList.add("now"); if(isPlaying() && !editing){ const L=$("#list"); L.scrollTop=Math.max(0,row.offsetTop-L.clientHeight/3); } }
 }
 setInterval(tick,120);
 $("#mode").addEventListener("change",()=>{ lastKey=""; tick(); });
@@ -602,15 +620,89 @@ $("#exit-big").addEventListener("click",()=>screenEl.classList.remove("big"));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") screenEl.classList.remove("big"); });
 
 /* ---------- list ---------- */
-function renderList(){
-  const list=$("#list"); list.replaceChildren(); const a=trans.length?trans:orig;
-  if(!a.length){ const d=document.createElement("div"); d.className="empty"; d.textContent=src?"字幕はまだありません。動画の下の「字幕を作る」を押してください。":"動画を開くと、ここに字幕が並びます。"; list.append(d); return; }
-  a.forEach((c,i)=>{ const b=document.createElement("button"); b.className="cue"; b.dataset.i=i;
-    const t=document.createElement("time"); t.textContent=fmtShort(c.start);
-    const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
-    const o=document.createElement("span"); o.className="o"; o.textContent=trans.length?(c.orig||""):"";
-    b.append(t,x,o); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); });
+let listSrc="trans", editing=false;
+const listArr=()=> (listSrc==="orig" || !trans.length) ? orig : trans;
+function fmtEdit(t){ t=Math.max(0,t); const m=Math.floor(t/60), s=(t%60).toFixed(1).padStart(4,"0"); return `${m}:${s}`; }
+let saveTimer=0;
+function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ saveSubs(); },400); }
+function renderListBar(){
+  const has=trans.length>0;
+  $("#list-src").hidden=!has;
+  document.querySelectorAll("[data-listsrc]").forEach(b=>b.setAttribute("aria-pressed",String(listArr()===(b.dataset.listsrc==="orig"?orig:trans))));
+  $("#list-edit").hidden=!(orig.length||trans.length);
+  $("#list-edit").setAttribute("aria-pressed",String(editing));
+  $("#list-edit").textContent=editing?"直し終わる":"字幕を直す";
+  $("#list-help").hidden=!editing;
 }
+function renderList(){
+  renderListBar();
+  const list=$("#list"); list.replaceChildren(); const a=listArr();
+  list.classList.toggle("editing",editing);
+  if(!a.length){ const d=document.createElement("div"); d.className="empty"; d.textContent=src?"字幕はまだありません。動画の下の「字幕を作る」を押してください。":"動画を開くと、ここに字幕が並びます。"; list.append(d); return; }
+  const showOrigLine = a===trans;
+  a.forEach((c,i)=>{
+    if(!editing){
+      const b=document.createElement("button"); b.className="cue"; b.dataset.i=i;
+      const t=document.createElement("time"); t.textContent=fmtShort(c.start);
+      const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
+      const o=document.createElement("span"); o.className="o"; o.textContent=showOrigLine?(c.orig||""):"";
+      b.append(t,x,o); b.addEventListener("click",()=>seek(c.start+offset+0.01)); list.append(b); return;
+    }
+    // editor block
+    const box=document.createElement("div"); box.className="cue edit"; box.dataset.i=i;
+    const times=document.createElement("div"); times.className="etimes";
+    const mk=(label,key)=>{
+      const g=document.createElement("span"); g.className="etime";
+      const l=document.createElement("span"); l.className="lbl"; l.textContent=label;
+      const minus=document.createElement("button"); minus.type="button"; minus.className="btn sm"; minus.textContent="−0.1"; minus.setAttribute("aria-label",`${label}を0.1秒早く`);
+      const v=document.createElement("span"); v.className="mono"; v.textContent=fmtEdit(c[key]);
+      const plus=document.createElement("button"); plus.type="button"; plus.className="btn sm"; plus.textContent="+0.1"; plus.setAttribute("aria-label",`${label}を0.1秒遅く`);
+      const nudge=d=>{ let n=Math.round((c[key]+d)*10)/10; if(key==="start") n=Math.min(Math.max(0,n),c.end-0.2); else n=Math.max(n,c.start+0.2);
+        c[key]=n; v.textContent=fmtEdit(n); a.sort((x,y)=>x.start-y.start); lastKey=""; saveSoon(); };
+      minus.addEventListener("click",()=>nudge(-0.1)); plus.addEventListener("click",()=>nudge(0.1));
+      g.append(l,minus,v,plus); return g;
+    };
+    times.append(mk("開始","start"),mk("終了","end"));
+    const ta=document.createElement("textarea"); ta.className="etext"; ta.value=c.text; ta.rows=2; ta.setAttribute("aria-label",`${fmtShort(c.start)}の字幕`);
+    ta.addEventListener("input",()=>{ c.text=ta.value.replace(/\s*\n\s*/g," ").trim(); lastKey=""; saveSoon(); });
+    const orow=document.createElement("p"); orow.className="note"; orow.textContent=showOrigLine&&c.orig?`原文：${c.orig}`:"";
+    const acts=document.createElement("div"); acts.className="row";
+    const play=document.createElement("button"); play.type="button"; play.className="btn sm"; play.textContent="この場面を再生"; play.addEventListener("click",()=>seek(c.start+offset+0.01));
+    acts.append(play);
+    if(a===trans){
+      const re=document.createElement("button"); re.type="button"; re.className="btn sm"; re.textContent="Geminiで訳し直す";
+      re.addEventListener("click",async()=>{
+        if(!apiKey()){ openSettings(); return; }
+        const source=orig.filter(o=>o.start<c.end-0.05&&o.end>c.start+0.05).map(o=>o.text).join(" ")||c.orig||"";
+        if(!source){ re.textContent="原文がないため訳し直せません"; return; }
+        re.disabled=true; re.textContent="訳しています…";
+        try{
+          const prev=trans[i-1]?.text||"", next=trans[i+1]?.text||"";
+          const prompt=`次の原文を「${langName($("#target").value)}」の字幕として訳し直してください。前後の字幕と自然につながるようにし、${CJK.has($("#target").value)?"全角32文字以内":"半角84文字以内"}で、訳文だけを1行で出力してください。
+前の字幕: ${prev}
+原文: ${source}
+次の字幕: ${next}
+今の訳（直したい）: ${c.text}`;
+          const {text}=await gemini([{type:"text",text:prompt}],{signal:new AbortController().signal});
+          c.text=text.trim().split("\n")[0]; ta.value=c.text; lastKey=""; saveSubs(); re.textContent="訳し直しました";
+        }catch(e){ re.textContent="訳し直せませんでした"; }
+        finally{ re.disabled=false; setTimeout(()=>{ re.textContent="Geminiで訳し直す"; },2500); }
+      });
+      acts.append(re);
+    }
+    const del=document.createElement("button"); del.type="button"; del.className="btn sm"; del.textContent="削除";
+    let armed=false;
+    del.addEventListener("click",()=>{
+      if(!armed){ armed=true; del.textContent="もう一度押すと削除"; del.classList.add("danger"); setTimeout(()=>{ armed=false; del.textContent="削除"; del.classList.remove("danger"); },3000); return; }
+      a.splice(a.indexOf(c),1); saveSubs(); renderAll();
+    });
+    acts.append(del);
+    box.append(times,ta); if(orow.textContent) box.append(orow); box.append(acts);
+    list.append(box);
+  });
+}
+document.querySelectorAll("[data-listsrc]").forEach(b=>b.addEventListener("click",()=>{ listSrc=b.dataset.listsrc; renderList(); lastKey=""; tick(); }));
+$("#list-edit").addEventListener("click",()=>{ editing=!editing; if(!editing){ clearTimeout(saveTimer); saveSubs(); } renderList(); lastKey=""; tick(); });
 function renderAll(){ renderList(); lastKey=""; tick();
   $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length; $("#dl-both").disabled=!(trans.length&&orig.length);
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
@@ -1308,7 +1400,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v27";
+const APP_VERSION="v28";
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
 async function checkUpdate(){
