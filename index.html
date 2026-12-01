@@ -91,7 +91,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 <body>
 <div class="wrap">
   <header>
-    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v3</span></h1>
+    <h1>字幕プレーヤー<span class="tc">00:00:00,000 --&gt; v4</span></h1>
     <a id="studio-link" href="https://claude.ai/artifact/QzhyGMiosxZzREiWpMYzf4" target="_blank" rel="noopener">字幕スタジオ（要約・Claude翻訳）を開く ↗</a>
   </header>
 
@@ -151,7 +151,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
     <div class="col">
       <section class="panel" aria-labelledby="h-make">
         <h2 id="h-make"><span class="n">2</span>原文の字幕を作る</h2>
-        <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。長い動画は10分ずつに分けて処理します。</p>
+        <p class="note">Geminiが動画の音声を聞いて、元の言語のまま文字起こしします。長い動画は30分ずつに分けて処理します。</p>
         <button class="btn primary" id="transcribe">文字起こしする</button>
         <div class="bar" id="bar" hidden><i></i></div>
         <div class="status" id="status" hidden></div>
@@ -215,7 +215,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 (() => {
 const $ = s => document.querySelector(s);
 const API = "https://generativelanguage.googleapis.com";
-const CHUNK = 600; // seconds per transcription request
+const CHUNK = 1800; // seconds per transcription request
 const LANGS = [["日本語","ja"],["English","en"],["中文（简体）","zh-Hans"],["中文（繁體）","zh-Hant"],["한국어","ko"],["Español","es"],["Français","fr"],["Deutsch","de"],["Português","pt"],["Italiano","it"],["Tiếng Việt","vi"],["ภาษาไทย","th"],["Bahasa Indonesia","id"]];
 const CJK = new Set(["ja","zh-Hans","zh-Hant","ko"]);
 const store = {
@@ -360,20 +360,21 @@ function geminiError(status, body){
   if(status>=500) return "Gemini側でエラーが起きました（"+status+"）。少し待ってからやり直すか、設定で別のモデルを選んでください。\n詳細："+msg;
   return "Geminiでエラーが起きました（"+status+"）："+msg;
 }
-async function gemini(parts, {json=false, signal}={}){
+/* Interactions API (the current Gemini API surface). input: [{type:"text",text}, {type:"video",uri,mime_type?}] */
+async function gemini(input, {signal}={}){
   const key=apiKey(); if(!key) throw {user:"先に「設定」でGeminiのAPIキーを保存してください。", needKey:true};
-  const body={contents:[{role:"user",parts}],generationConfig:{temperature:0.2,maxOutputTokens:65536}};
-  if(json) body.generationConfig.responseMimeType="application/json";
+  const body={model:modelId(), input, generation_config:{max_output_tokens:65536}};
   let r;
-  try{ r=await fetch(`${API}/v1beta/models/${encodeURIComponent(modelId())}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body),signal}); }
+  try{ r=await fetch(`${API}/v1beta/interactions`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key,"Api-Revision":"2026-05-20"},body:JSON.stringify(body),signal}); }
   catch(e){ if(e.name==="AbortError") throw e; throw {user:"Geminiに接続できませんでした。通信状態を確認してください。"}; }
   const data=await r.json().catch(()=>null);
   if(!r.ok) throw {user:geminiError(r.status,data)};
-  if(data?.promptFeedback?.blockReason) throw {user:"Geminiがこの動画の処理を断りました（"+data.promptFeedback.blockReason+"）。"};
-  const cand=data?.candidates?.[0];
-  const text=(cand?.content?.parts||[]).filter(p=>!p.thought&&p.text).map(p=>p.text).join("").trim();
-  if(!text) throw {user: cand?.finishReason==="SAFETY"||cand?.finishReason==="RECITATION" ? "Geminiがこの区間の出力を止めました（"+cand.finishReason+"）。" : "Geminiから文字が返ってきませんでした。もう一度試してください。"};
-  return {text, truncated: cand?.finishReason==="MAX_TOKENS"};
+  const texts=[];
+  for(const st of (data?.steps||[])){ if(st?.type!=="model_output") continue; for(const c of (st.content||[])) if(c?.type==="text"&&c.text) texts.push(c.text); }
+  if(!texts.length) for(const o of (data?.outputs||[])) if(o?.type==="text"&&o.text) texts.push(o.text);
+  const text=texts.join("").trim();
+  if(!text) throw {user:"Geminiから文字が返ってきませんでした。もう一度試してください。"+(data?.status?`（状態：${data.status}）`:"")};
+  return {text, truncated: /max_tokens|incomplete/i.test(String(data?.status||"")+String(data?.stop_reason||""))};
 }
 async function listModels(){
   const key=apiKey(); if(!key) return;
@@ -388,7 +389,7 @@ async function listModels(){
     const sel=$("#model"); sel.replaceChildren();
     for(const n of ms){ const o=document.createElement("option"); o.value=n; o.textContent=n; sel.append(o); }
     const saved=store.get("jp-model");
-    const stable = ["gemini-2.5-flash","gemini-flash-latest"].find(n=>ms.includes(n));
+    const stable = ["gemini-3.8-flash","gemini-flash-latest"].find(n=>ms.includes(n));
     const pick = (saved&&ms.includes(saved)) ? saved : (stable||ms.find(n=>/flash/.test(n)&&!/lite/.test(n))||ms[0]);
     if(pick) sel.value=pick;
     $("#key-state").replaceChildren(); const ok=document.createElement("span"); ok.className="key-ok"; ok.textContent="✓ キーは使えます"; $("#key-state").append(ok);
@@ -424,7 +425,7 @@ async function uploadFile(f, onState){
 let ctl=null;
 function tPrompt(a,b,whole){
   return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
-SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、この区間の始まりを 00:00:00,000 とした相対時刻にしてください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
+SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
 }
 $("#transcribe").addEventListener("click",async()=>{
   if(!src) return;
@@ -436,15 +437,14 @@ $("#transcribe").addEventListener("click",async()=>{
   const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[]; const bar=$("#bar i"); bar.style.width="0";
   try{
     let media;
-    if(src.type==="yt") media={fileData:{fileUri:`https://www.youtube.com/watch?v=${src.id}`}};
-    else{ const u=await uploadFile(src.file,m=>status("",m)); media={fileData:{fileUri:u.uri,mimeType:u.mime}}; }
+    if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`};
+    else{ const u=await uploadFile(src.file,m=>status("",m)); media={type:"video",uri:u.uri,mime_type:u.mime}; }
     for(let i=0;i<n;i++){
       const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
-      status("",`文字起こし中… ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）\n1区間に1〜2分ほどかかります。`);
-      const part = n>1 ? {...media, videoMetadata:{startOffset:`${Math.floor(a)}s`,endOffset:`${Math.ceil(b)}s`}} : media;
-      const {text,truncated}=await gemini([part,{text:tPrompt(a,b,n===1)}],{signal:ctl.signal});
+      status("",`文字起こし中… ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）\n1区間に1〜3分ほどかかります。`);
+      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,n===1)},media],{signal:ctl.signal});
       let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
-      if(n>1 && cues.length){ const absolute = i>0 && cues[0].start >= a-30; if(!absolute) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a})); }
+      if(n>1 && i>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5);
       parts.push(...cues);
       orig=[...parts].sort((x,y)=>x.start-y.start); saveSubs(); renderAll();
@@ -482,8 +482,8 @@ ${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さ�
 
 行:
 ${lines}`;
-  const {text}=await gemini([{text:prompt}],{json:true,signal});
-  let arr; try{ arr=JSON.parse(text.replace(/^```(?:json)?|```$/g,"")); }catch(e){ throw {user:"翻訳結果の形式が崩れました。もう一度「Geminiで翻訳」を押してください。"}; }
+  const {text}=await gemini([{type:"text",text:prompt}],{signal});
+  let arr; try{ arr=JSON.parse(text.slice(text.indexOf("["),text.lastIndexOf("]")+1)); }catch(e){ throw {user:"翻訳結果の形式が崩れました。もう一度「Geminiで翻訳」を押してください。"}; }
   const items=[]; for(const e of (Array.isArray(arr)?arr:[])){ let f=Math.round(Number(e?.from)),t=Math.round(Number(e?.to)); const tx=String(e?.text??"").trim();
     if(!tx||!Number.isFinite(f)||!Number.isFinite(t)) continue; f=Math.min(Math.max(f,0),n-1); t=Math.min(Math.max(t,f),n-1); items.push({f,t,tx}); }
   if(!items.length) throw {user:"翻訳結果が空でした。もう一度試してください。"};
