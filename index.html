@@ -475,6 +475,10 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
               <button type="button" class="btn primary" id="dict-start">今の場面から始める</button>
               <button type="button" class="btn" id="dict-first">最初から</button>
             </div>
+            <div class="quiz-start" id="dict-weak-box" hidden>
+              <div class="row"><button type="button" class="btn primary" id="dict-weak">苦手な文を練習する</button></div>
+              <span class="note" id="dict-weak-note"></span>
+            </div>
           </div>
           <div class="quiz-body dict-card" id="dict-card" hidden>
             <div class="row dict-top"><span class="lbl" id="dict-pos"></span><button type="button" class="btn sm" id="dict-end">やめる</button></div>
@@ -504,6 +508,12 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
                 <select id="quiz-dir" aria-label="出題の向き">
                   <option value="word">単語 → 意味</option>
                   <option value="meaning">意味 → 単語</option>
+                </select>
+                <select id="quiz-set" aria-label="出題する単語">
+                  <option value="due">復習の時期の単語</option>
+                  <option value="weak">まだ覚えていない単語</option>
+                  <option value="video">この動画の単語</option>
+                  <option value="all">すべての単語から</option>
                 </select>
               </div>
               <span class="note" id="quiz-due"></span>
@@ -691,6 +701,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
         <p>手元の動画ファイルは2GBまでです（Geminiに送れる上限）。画面収録などで大きくなった場合は、30分ずつなどに分けてください。</p>
+        <p>長い動画の字幕づくりが途中で止まったり失敗したりしても、できた分は保存されます。もう一度「字幕を作る」を押すと続きから作ります。手元の動画は、送ってから40時間以内なら送り直しません。</p>
       </details>
       <details><summary>2. 鑑賞モードと学習モード</summary>
         <p>画面の上の「鑑賞｜学習」で切り替えます。</p>
@@ -723,9 +734,9 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         <ul>
           <li>再生すると、動画の下に今の字幕の単語が並びます。押すと、辞書形・読み方・意味・使い方の説明が出ます</li>
           <li>「単語帳に追加」で保存。「文を解説」で文の組み立て、「文を聞く」「発音を聞く」で読み上げ</li>
-          <li>単語帳タブの「テストする」で復習。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
+          <li>単語帳タブの「テストする」で復習。出す単語は「復習の時期の単語」「まだ覚えていない単語」「この動画の単語」「すべての単語から」から選べます。「覚えた」の単語は1日→3日→7日→14日→30日と間をあけて、「まだ」の単語はすぐにまた出ます</li>
           <li>「CSVで保存」で、暗記アプリなどに取り込めます</li>
-          <li>「聞き取り」タブで、字幕を隠して1文ずつ聞き、書き取って答え合わせができます（聞き取れた文字は緑、聞き逃した文字は赤）</li>
+          <li>「聞き取り」タブで、字幕を隠して1文ずつ聞き、書き取って答え合わせができます（聞き取れた文字は緑、聞き逃した文字は赤）。正解率が70%未満の文は「苦手な文」にたまり、「苦手な文を練習する」でまとめて復習できます（90%以上で外れます）</li>
           <li>「Aa」ボタンの「読み方」で、原文の下にローマ字かカタカナの読み方を出せます（「読み方を作る」で動画ごとに作成）</li>
         </ul>
       </details>
@@ -792,16 +803,19 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}; // cues
+let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}; // cues; weak: sentence text -> last dictation score
 let srcExpanded=false, makeOpen=false;
+const WEAK_BELOW=70, WEAK_CLEAR=90; // a sentence scored below 70% is kept for review; 90% or more takes it off the list
+const weakIdx=()=>orig.map((c,i)=>weak[c.text]!=null?i:-1).filter(i=>i>=0);
+
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings})); touchHistory(); } }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak})); touchHistory(); } }
 /* clears everything derived from the subtitles; keepOrig keeps the transcript itself */
-function resetSubs(keepOrig){ if(!keepOrig) orig=[]; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
+function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; } trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
 function hasTranslation(code){ return trans.length>0 && transLang===code; }
 function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -1010,7 +1024,7 @@ function updateControls(){
   $("#full-make").disabled=running||!orig.length; $("#full-copy").disabled=$("#full-save").disabled=!fullText?.text;
   renderMake(); }
 function renderAll(){ renderList(); lastKey=""; tick(); updateControls();
-  renderSummary(); renderFull(); renderHistory(); renderVocab(); updateReadUi(); renderSrc();
+  renderSummary(); renderFull(); renderHistory(); renderVocab(); renderWeak(); updateReadUi(); renderSrc();
   $("#words-wrap").hidden=!orig.length; if(orig.length && (!wordsCue || !orig.includes(wordsCue))) renderWords(null); }
 
 /* ---------- Gemini ---------- */
@@ -1095,7 +1109,7 @@ async function uploadFile(f, onState, signal){
     const g=await net(`${API}/v1beta/${file.name}`,{headers:{"x-goog-api-key":key}}); file=await g.json().catch(()=>({}));
   }
   if(file.state!=="ACTIVE") throw {user:"Geminiで動画の準備ができませんでした。別の形式（mp4など）で試してください。"};
-  return {uri:file.uri, mime:file.mimeType||mime};
+  return {name:file.name, uri:file.uri, mime:file.mimeType||mime};
 }
 
 /* transcription */
@@ -1134,6 +1148,13 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 function setRunning(on){ running=on; keepAwake(on); $("#stop").hidden=!on; $("#stop-row").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; $(id).classList.toggle("busy",on); $(id+" i").style.width=""; }); updateControls(); }
 function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).classList.toggle("busy",!done); $(id+" i").style.width=done?"100%":""; }); }
 $("#stop").addEventListener("click",()=>ctl?.abort());
+/* transcription in progress, kept per video so a failed or stopped run can continue where it ended */
+const TPART="jp-tpart-", FILE_TTL=40*3600*1000; // Gemini keeps uploaded files for 48 hours
+function readTpart(k){ try{ const o=JSON.parse(store.get(TPART+k)||"null"); return o&&typeof o==="object"?o:null; }catch(e){ return null; } }
+async function cachedUpload(tp){
+  const f=tp?.file; if(!f?.name || Date.now()-(f.at||0)>FILE_TTL) return null;
+  try{ const r=await fetch(`${API}/v1beta/${f.name}`,{headers:{"x-goog-api-key":apiKey()}}); const d=await r.json(); return r.ok&&d.state==="ACTIVE"?f:null; }catch(e){ return null; }
+}
 async function doTranscribe(say){
   if(!src) return false;
   if(src.type==="file" && src.size>UPLOAD_MAX){ sizeNotice(src.size); say("err",`この動画は${fmtSize(src.size)}あり、Geminiに送れる上限（2GB）を超えています。30分ずつなど短く分けて収録し直してください。`); return false; }
@@ -1141,29 +1162,43 @@ async function doTranscribe(say){
   let dur=duration();
   if(!dur){ say("","動画の長さを確認しています…"); await sleep(1500); dur=duration(); }
   if(!dur){ say("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return false; }
-  const n=Math.max(1,Math.ceil(dur/CHUNK)); const parts=[];
+  const k=srcKey(), old=readTpart(k);
+  // the saved part is used only for the same video length
+  const tp= old && Math.abs((old.dur||0)-dur)<2 ? old : {dur, upto:0, cues:[]};
+  const resumed=tp.upto>0;
+  const keep=()=>{ store.set(TPART+k, JSON.stringify(tp)); };
+  const leftMsg=()=> tp.upto>0 ? `\n${fmtShort(tp.upto)}までの文字起こしは保存しました。もう一度押すと、続きから作ります。`
+    : tp.file ? "\n動画はGeminiに送ってあります。もう一度押すと、送り直さずに始めます（40時間以内）。" : "";
   try{
     let media;
     if(src.type==="yt") media={type:"video",uri:`https://www.youtube.com/watch?v=${src.id}`,mime_type:"video/mp4"};
-    else{ const u=await uploadFile(src.file,m=>say("",m),ctl.signal); media={type:"video",uri:u.uri,mime_type:u.mime}; }
-    for(let i=0;i<n;i++){
-      const a=i*CHUNK, b=Math.min(dur,(i+1)*CHUNK);
-      say("",`文字起こし中…${n>1?` ${i+1} / ${n}（${fmtShort(a)}〜${fmtShort(b)}）`:""}\n動画の長さによって、1〜数分かかります。`);
-      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,n===1)},media],{signal:ctl.signal});
-      let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
-      if(n>1 && i>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
-      cues=cues.filter(c=>c.start<dur+5);
-      parts.push(...cues);
-      progress((i+1)/n*0.5);
-      if(truncated) say("err",`${fmtShort(a)}〜${fmtShort(b)} の区間が長すぎて途中で切れました。この区間の最後が抜けている可能性があります。`);
+    else{
+      let u=await cachedUpload(tp);
+      if(u) say("","前に送った動画を使います…");
+      else{ u=await uploadFile(src.file,m=>say("",m),ctl.signal); tp.file={...u, at:Date.now()}; keep(); }
+      media={type:"video",uri:u.uri,mime_type:u.mime};
     }
-    const fresh=[...parts].sort((x,y)=>x.start-y.start);
+    for(let guard=0; tp.upto<dur-1 && guard<40; guard++){
+      const a=tp.upto, b=Math.min(dur,a+CHUNK), whole=a===0&&b>=dur;
+      say("",`文字起こし中…${whole?"":`（${fmtShort(a)}〜${fmtShort(b)} / ${fmtShort(dur)}）`}${resumed&&guard===0?"\n前回の続きから作っています。":""}\n動画の長さによって、1〜数分かかります。`);
+      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,whole)},media],{signal:ctl.signal});
+      let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
+      if(a>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
+      cues=cues.filter(c=>c.start<dur+5 && c.start>=a-1);
+      // a cut-off answer: drop the last (maybe unfinished) line and ask again from there
+      if(truncated && cues.length>1){ cues.pop(); tp.upto=Math.max(a+1, cues[cues.length-1].end); }
+      else tp.upto=b;
+      tp.cues.push(...cues); keep();
+      progress(tp.upto/dur*0.5);
+    }
+    const fresh=[...tp.cues].sort((x,y)=>x.start-y.start);
     for(let i=0;i<fresh.length-1;i++) if(fresh[i].end>fresh[i+1].start) fresh[i].end=fresh[i+1].start;
+    store.del(TPART+k);
     if(!fresh.length){ say("err","話し声が見つかりませんでした。今までの字幕はそのまま残しています。"); return false; }
     resetSubs(); orig=fresh; saveSubs(); renderAll();
     say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
     return true;
-  }catch(e){ reportError(say,e); return false; }
+  }catch(e){ reportError(say,e,leftMsg()); return false; }
 }
 $("#transcribe").addEventListener("click",()=>runJob(doTranscribe,"#status"));
 $("#make-all").addEventListener("click",()=>runJob(async say=>{
@@ -1308,7 +1343,7 @@ const HIST_MAX=50; // non-favorite entries kept; favorites are never pruned
 function readHist(){ try{ const h=JSON.parse(store.get("jp-history")||"[]"); return Array.isArray(h)?h:[]; }catch(e){ return []; } }
 function writeHist(h){
   let n=0; const kept=h.filter(x=>x.fav || ++n<=HIST_MAX);
-  for(const x of h) if(!kept.includes(x)) store.del("jp-subs-"+x.k);
+  for(const x of h) if(!kept.includes(x)){ store.del("jp-subs-"+x.k); store.del(TPART+x.k); }
   if(!store.set("jp-history", JSON.stringify(kept))){ // storage full: drop thumbnails of the oldest file entries and retry
     for(const x of kept.slice().reverse()) if(x.thumb){ delete x.thumb; if(store.set("jp-history", JSON.stringify(kept))) break; }
   }
@@ -1352,7 +1387,7 @@ function thumbFor(it){
 }
 function removeEntries(pred){
   const h=readHist(); const gone=h.filter(pred);
-  for(const x of gone){ store.del("jp-subs-"+x.k); if(srcKey()===x.k) resetSubs(); }
+  for(const x of gone){ store.del("jp-subs-"+x.k); store.del(TPART+x.k); if(srcKey()===x.k) resetSubs(); }
   store.set("jp-history", JSON.stringify(h.filter(x=>!pred(x))));
   renderAll(); return gone.length;
 }
@@ -1629,7 +1664,7 @@ function renderVocab(){
   const box=$("#vocab"); if(!box) return; box.replaceChildren();
   const q=($("#vocab-q").value||"").trim().toLowerCase();
   const all=readVocab(); $("#vocab-count").textContent=`${all.length}語`;
-  { const n=all.filter(x=>(x.due||0)<=Date.now()).length; $("#quiz-due").textContent= all.length ? (n?`今日の復習：${n}語（1回に最大10語出題）`:"今日の復習は終わっています。先の単語を前倒しで復習することもできます。") : "単語を追加すると、テストできるようになります。"; $("#quiz-start").disabled=!all.length; }
+  $("#quiz-due").textContent=quizNote();
   const v=all.filter(x=>(!vocabThisOnly||x.k===srcKey()) && (!q || [x.word,x.base,x.meaning,x.sentence].join(" ").toLowerCase().includes(q)));
   $("#vocab-csv").disabled=!all.length;
   if(!v.length){ const d=document.createElement("div"); d.className="empty";
@@ -1672,17 +1707,31 @@ $("#vocab-csv").addEventListener("click",()=>{
 const QUIZ_DAYS=[0,1,3,7,14,30]; // days until the next review for each level
 const DAY=24*3600*1000;
 let quiz=null; // {items:[ids], i, shown, dir, right, wrong}
-function quizPool(){
-  const now=Date.now();
-  const all=readVocab().filter(x=>!vocabThisOnly||x.k===srcKey());
-  const due=all.filter(x=>(x.due||0)<=now).sort((a,b)=>(a.due||0)-(b.due||0)||(a.lv||0)-(b.lv||0));
-  return {due, all};
+const QUIZ_N=10, LEARNED=3; // words per round; level counted as learned
+const QUIZ_SET_LABEL={due:"復習の時期の単語",weak:"まだ覚えていない単語",video:"この動画の単語",all:"すべての単語"};
+const byDue=(a,b)=>(a.due||0)-(b.due||0)||(a.lv||0)-(b.lv||0);
+function quizSet(){ const v=$("#quiz-set").value; return QUIZ_SET_LABEL[v]?v:"due"; }
+/* words for the chosen set, in the order they are asked; early: no word is due yet, so the next ones come forward */
+function quizPool(set){
+  const now=Date.now(), all=readVocab();
+  if(set==="weak") return {list:all.filter(x=>(x.lv||0)<LEARNED).sort(byDue)};
+  if(set==="video"){ const k=srcKey(); return {list:k?all.filter(x=>x.k===k).sort(byDue):[]}; }
+  if(set==="all"){ const a=all.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return {list:a}; }
+  const due=all.filter(x=>(x.due||0)<=now).sort(byDue);
+  return due.length ? {list:due} : {list:all.slice().sort(byDue), early:all.length>0};
+}
+function quizNote(){
+  const all=readVocab(), set=quizSet(); $("#quiz-start").disabled=!all.length;
+  if(!all.length) return "単語を追加すると、テストできるようになります。";
+  const {list,early}=quizPool(set); $("#quiz-start").disabled=!list.length;
+  if(set==="due") return early ? "今日の復習は終わっています。先の単語を前倒しで復習することもできます。" : `今日の復習：${list.length}語（1回に最大${QUIZ_N}語出題）`;
+  if(!list.length) return set==="weak" ? "まだ覚えていない単語はありません。" : src ? "この動画の単語は、まだ単語帳にありません。" : "動画を開くと、その動画の単語だけをテストできます。";
+  return `${QUIZ_SET_LABEL[set]}：${list.length}語（1回に最大${QUIZ_N}語出題）`;
 }
 function startQuiz(dir){
-  const {due,all}=quizPool();
-  if(!all.length){ status("","単語帳がまだ空です。動画の下の単語を押して「単語帳に追加」すると、テストできるようになります。","#status-vocab"); return; }
-  const pick=(due.length?due:all.slice().sort((a,b)=>(a.due||0)-(b.due||0))).slice(0,10).map(x=>x.id);
-  quiz={items:pick, i:0, shown:false, dir, right:0, wrong:0, early:!due.length};
+  const set=quizSet(), {list,early}=quizPool(set);
+  if(!list.length){ status("",readVocab().length?quizNote():"単語帳がまだ空です。動画の下の単語を押して「単語帳に追加」すると、テストできるようになります。","#status-vocab"); return; }
+  quiz={items:list.slice(0,QUIZ_N).map(x=>x.id), i:0, shown:false, dir, right:0, wrong:0, early:!!early};
   $("#quiz").hidden=false; $("#vocab-main").hidden=true; renderQuiz();
 }
 function endQuiz(){ quiz=null; $("#quiz").hidden=true; $("#vocab-main").hidden=false; renderVocab(); }
@@ -1728,6 +1777,8 @@ function renderQuiz(){
   row.append(ng,ok); box.append(row);
 }
 $("#quiz-start").addEventListener("click",()=>startQuiz($("#quiz-dir").value));
+$("#quiz-set").value=QUIZ_SET_LABEL[store.get("jp-quizset")]?store.get("jp-quizset"):"due";
+$("#quiz-set").addEventListener("change",()=>{ store.set("jp-quizset",quizSet()); $("#quiz-due").textContent=quizNote(); });
 $("#quiz-quit").addEventListener("click",endQuiz);
 function dueLabel(x){
   const lv=x.lv||0; const left=Math.ceil(((x.due||0)-Date.now())/DAY);
@@ -1803,7 +1854,12 @@ $("#look-close").addEventListener("click",()=>{ try{ $("#look-dlg").close(); }ca
 $("#look-dlg").addEventListener("click",e=>{ if(e.target===$("#look-dlg")) $("#look-close").click(); });
 
 /* ---------- listening practice (dictation), study look only ---------- */
-let dictating=false, dictIdx=-1, segEnd=null, dictTally={n:0,sum:0};
+let dictating=false, dictIdx=-1, dictList=[], dictPos=0, dictWeak=false, segEnd=null, dictTally={n:0,sum:0};
+function renderWeak(){
+  const n=weakIdx().length; $("#dict-weak-box").hidden=!n;
+  $("#dict-weak").textContent=`苦手な文を練習する（${n}文）`;
+  $("#dict-weak-note").textContent=`正解率が${WEAK_BELOW}%未満だった文です。${WEAK_CLEAR}%以上で答えると、一覧から外れます。`;
+}
 const normChar=ch=>ch.normalize("NFC").toLowerCase();
 const skipChar=ch=>/[\s\p{P}\p{S}]/u.test(ch);
 /* longest common subsequence over the meaningful characters; returns matched flags for both sides */
@@ -1818,22 +1874,24 @@ function diffChars(answer, input){
 }
 function playSegment(c){ if(!c) return; segEnd=c.end+offset; seek(c.start+offset+0.01); }
 function dictCue(){ return orig[dictIdx]||null; }
-function startDict(fromHere){
+function startDict(mode){
   if(!orig.length) return;
-  let i=0; if(fromHere){ const t=curTime()-offset; i=Math.max(0,orig.findIndex(c=>c.end>t)); if(i<0) i=0; }
+  dictWeak=mode==="weak"; dictList= dictWeak ? weakIdx() : orig.map((_,i)=>i);
+  if(!dictList.length) return;
+  let i=0; if(mode==="here"){ const t=curTime()-offset; i=orig.findIndex(c=>c.end>t); if(i<0) i=0; }
   dictating=true; document.documentElement.classList.add("dictating"); setLoop(false);
   lastKey=""; tick(); showDict(i);
 }
 function endDict(){
   dictating=false; segEnd=null; document.documentElement.classList.remove("dictating");
-  $("#dict-card").hidden=true; $("#dict-intro").hidden=false; lastKey=""; tick();
+  $("#dict-card").hidden=true; $("#dict-intro").hidden=false; lastKey=""; tick(); renderWeak();
 }
 function showDict(i){
-  dictIdx=Math.min(Math.max(0,i),orig.length-1);
+  dictPos=Math.min(Math.max(0,i),dictList.length-1); dictIdx=dictList[dictPos];
   $("#dict-intro").hidden=true; $("#dict-card").hidden=false;
-  $("#dict-pos").textContent=`${dictIdx+1} / ${orig.length}文`;
+  $("#dict-pos").textContent= dictWeak ? `苦手な文 ${dictPos+1} / ${dictList.length}` : `${dictIdx+1} / ${orig.length}文`;
   $("#dict-input").value=""; $("#dict-result").hidden=true; $("#dict-result").replaceChildren(); $("#dict-hint-text").textContent="";
-  $("#dict-prev").disabled=dictIdx===0; $("#dict-next").disabled=dictIdx>=orig.length-1;
+  $("#dict-prev").disabled=dictPos===0; $("#dict-next").disabled=dictPos>=dictList.length-1;
   playSegment(dictCue());
 }
 function markLine(chars, ok, cls){
@@ -1847,27 +1905,33 @@ function checkDict(){
   const input=$("#dict-input").value.trim();
   const d=diffChars(c.text,input); const pct=d.total?Math.round(d.hit/d.total*100):0;
   dictTally.n++; dictTally.sum+=pct; logEvents({dict:1,dictSum:pct});
+  const wasWeak=weak[c.text]!=null;
+  if(pct<WEAK_BELOW) weak[c.text]=pct; else if(pct>=WEAK_CLEAR) delete weak[c.text]; else if(wasWeak) weak[c.text]=pct;
+  saveSubs();
+  const wmsg= !wasWeak&&weak[c.text]!=null ? "苦手な文に入れました。あとで「苦手な文を練習する」から復習できます。"
+    : wasWeak&&weak[c.text]==null ? "苦手な文から外しました。" : "";
   const box=$("#dict-result"); box.replaceChildren(); box.hidden=false;
   const score=document.createElement("p"); score.className="q-big"; score.textContent=`${pct}%`;
   const lab1=document.createElement("span"); lab1.className="lbl"; lab1.textContent="正解（緑：聞き取れた　赤：聞き逃した）";
-  box.append(score,lab1,markLine(d.A,d.okA,"ans"));
+  box.append(score); if(wmsg) box.append(el("p","note",wmsg)); box.append(lab1,markLine(d.A,d.okA,"ans"));
   if(input){ const lab2=document.createElement("span"); lab2.className="lbl"; lab2.textContent="あなたの答え（取り消し線：余分）"; box.append(lab2,markLine(d.B,d.okB,"mine")); }
   const tr=trans.filter(x=>x.start<c.end-0.05&&x.end>c.start+0.05).map(x=>x.text).join(" ");
   const rd=readingFor(c.text);
   if(tr||rd){ const n=document.createElement("p"); n.className="note"; n.style.whiteSpace="pre-wrap"; n.textContent=[rd,tr].filter(Boolean).join("\n"); box.append(n); }
   const row=document.createElement("div"); row.className="row";
   const again=document.createElement("button"); again.type="button"; again.className="btn"; again.textContent="もう一度聞く"; again.addEventListener("click",()=>playSegment(c));
-  const next=document.createElement("button"); next.type="button"; next.className="btn primary"; next.textContent= dictIdx<orig.length-1 ? "次の文へ" : "最後の文です";
-  next.disabled=dictIdx>=orig.length-1; next.addEventListener("click",()=>showDict(dictIdx+1));
+  const next=document.createElement("button"); next.type="button"; next.className="btn primary"; next.textContent= dictPos<dictList.length-1 ? "次の文へ" : "最後の文です";
+  next.disabled=dictPos>=dictList.length-1; next.addEventListener("click",()=>showDict(dictPos+1));
   row.append(again,next); box.append(row);
   $("#dict-stats").textContent=`この練習：${dictTally.n}文　平均 ${Math.round(dictTally.sum/dictTally.n)}%`;
 }
-$("#dict-start").addEventListener("click",()=>startDict(true));
-$("#dict-first").addEventListener("click",()=>startDict(false));
+$("#dict-start").addEventListener("click",()=>startDict("here"));
+$("#dict-first").addEventListener("click",()=>startDict("first"));
+$("#dict-weak").addEventListener("click",()=>startDict("weak"));
 $("#dict-end").addEventListener("click",endDict);
 $("#dict-play").addEventListener("click",()=>playSegment(dictCue()));
-$("#dict-prev").addEventListener("click",()=>showDict(dictIdx-1));
-$("#dict-next").addEventListener("click",()=>showDict(dictIdx+1));
+$("#dict-prev").addEventListener("click",()=>showDict(dictPos-1));
+$("#dict-next").addEventListener("click",()=>showDict(dictPos+1));
 $("#dict-check").addEventListener("click",checkDict);
 $("#dict-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); checkDict(); } });
 $("#dict-hint").addEventListener("click",()=>{ const c=dictCue(); if(!c) return; const chars=[...c.text]; $("#dict-hint-text").textContent=`ヒント：${chars.slice(0,Math.max(2,Math.ceil(chars.length/5))).join("")}…`; });
@@ -2015,7 +2079,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v39";
+const APP_VERSION="v40";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
@@ -2050,7 +2114,7 @@ if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch
 const DATA_SKIP=new Set(["jp-key"]);
 $("#data-export").addEventListener("click",()=>{
   const data={app:"jimaku-player", version:APP_VERSION, exportedAt:new Date().toISOString(), items:{}};
-  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith("jp-") && !DATA_SKIP.has(k)) data.items[k]=localStorage.getItem(k); } }catch(e){}
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith("jp-") && !DATA_SKIP.has(k) && !k.startsWith(TPART)) data.items[k]=localStorage.getItem(k); } }catch(e){}
   const n=Object.keys(data.items).filter(k=>k.startsWith("jp-subs-")).length, d=new Date();
   const name=`字幕プレーヤー_データ_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
   download(name, JSON.stringify(data), "application/json", false);
