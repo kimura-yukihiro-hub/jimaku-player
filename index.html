@@ -27,7 +27,7 @@
 /* Layout: viewer on top, subtitle workbench below; single column on phones, two columns on wide screens.
    Two looks share one layout: study (bright notebook, readable UD type) and theater (warm dark, projector amber). */
 :root{
-  --bg:#F6F7F4; --surface:#FFFFFF; --surface-2:#EEF1EC; --ink:#1C2430; --muted:#5E6878; --line:#DCE1DA;
+  --bg:#F6F7F4; --surface:#FFFFFF; --surface-2:#EEF1EC; --ink:#1C2430; --muted:#5E6878; --line:#DCE1DA; --field-line:#7F8882;
   --accent:#0F7A63; --accent-ink:#FFFFFF; --accent-soft:#DDF0EA;
   --ok:#157A3C; --err:#B3261E; --warn:#A86200;
   --screen:#0D0F13; --cap-bg:rgba(8,9,12,.78); --cap-ink:#FFFFFF; --cap-orig:#C9CED8; --glow:transparent;
@@ -38,7 +38,7 @@
   color-scheme:light;
 }
 :root[data-look="theater"]{
-  --bg:#17130E; --surface:#211B14; --surface-2:#2A231A; --ink:#F0E8DA; --muted:#AA9D89; --line:#3A3025;
+  --bg:#17130E; --surface:#211B14; --surface-2:#2A231A; --ink:#F0E8DA; --muted:#AA9D89; --line:#3A3025; --field-line:#857460;
   --accent:#E3A13B; --accent-ink:#1A1209; --accent-soft:#3A2B16;
   --ok:#7DC48F; --err:#FF8A7A; --warn:#F2B84B;
   --screen:#0B0907; --cap-orig:#D9CDBA; --glow:rgba(227,161,59,.22);
@@ -83,7 +83,7 @@ h2{font-family:var(--f-display);font-size:1.02rem;margin:0;display:flex;align-it
 .note{font-size:.8rem;color:var(--muted);margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row > .grow{flex:1;min-width:0}
-input[type=text],input[type=password],input[type=url],input[type=search],select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+input[type=text],input[type=password],input[type=url],input[type=search],select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--field-line);border-radius:8px;padding:8px 10px;max-width:100%}
 input.grow{width:100%}
 textarea{width:100%;min-height:120px;font-family:var(--f-mono);font-size:.8rem;line-height:1.5;resize:vertical}
 .btn{font:inherit;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -205,8 +205,9 @@ textarea.etext{min-height:0;font-family:var(--f-body);font-size:.95rem;line-heig
 .hist-open:hover{background:var(--surface-2)}
 .hist-open .t{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4}
 .hist-open .o{font-size:.78rem;color:var(--muted)}
-@media (max-width:600px){
-  .btn,.btn.sm,select,input[type=text],input[type=password],input[type=url],input[type=search],.seg button{min-height:44px}
+@media (max-width:600px), (pointer:coarse){
+  .btn,.btn.sm,select,input[type=text],input[type=password],input[type=url],input[type=search],.seg button,.word{min-height:44px}
+  #studio-link{display:inline-block;padding-block:10px}
   .btn.sm{min-width:44px}
   header a{display:inline-block;padding-block:10px}
   details summary{padding-block:10px}
@@ -244,6 +245,7 @@ textarea.etext{min-height:0;font-family:var(--f-body);font-size:.95rem;line-heig
 .chart .bar{fill:var(--accent)}
 .chart .hit{fill:transparent;cursor:pointer}
 .chart .hit:hover,.chart .hit:focus{fill:color-mix(in srgb,var(--accent) 10%,transparent);outline:none}
+.chart .hit:focus-visible{stroke:var(--accent);stroke-width:2}
 .stats-detail{min-height:1.4em}
 .table-wrap{overflow-x:auto}
 .stats-table{border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums;margin-top:8px}
@@ -284,7 +286,7 @@ h2{font-size:1.05rem}
 .ibtn:disabled{opacity:.45;cursor:default}
 .ibtn svg{width:20px;height:20px;flex:none}
 .aa{font-family:var(--f-display);font-weight:700;font-size:1rem;letter-spacing:.02em}
-select.tsel{height:44px;border-radius:999px;padding:0 12px;font-size:.85rem;font-weight:700;background:var(--surface);border:1px solid var(--line)}
+select.tsel{height:44px;border-radius:999px;padding:0 12px;font-size:.85rem;font-weight:700;background:var(--surface);border:1px solid var(--field-line)}
 /* make area */
 .make{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
 .make-new{display:grid;gap:10px}
@@ -299,6 +301,7 @@ select.tsel{height:44px;border-radius:999px;padding:0 12px;font-size:.85rem;font
 :root[data-look="theater"] .seg.pill button[aria-selected="true"],:root[data-look="theater"] .seg.pill button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
 .seg.pill.looks,.seg.pill.mini-seg{flex:none}
 .seg.pill.tabs button{padding-inline:8px}
+@media (max-width:600px), (pointer:coarse){ .seg.pill button{min-height:44px} }
 /* one disclosure style */
 details > summary{list-style:none;cursor:pointer;color:var(--accent);font-weight:700;font-size:.92rem;display:flex;align-items:center;gap:8px;min-height:36px}
 details > summary::-webkit-details-marker{display:none}
@@ -337,7 +340,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
     <button type="button" class="btn sm ghost" id="update-later">あとで</button>
   </div>
 
-  <div class="grid nosrc" id="grid">
+  <main class="grid nosrc" id="grid">
     <!-- source: full form, or one line once a video is open -->
     <section class="panel area-src" id="src-panel" aria-label="動画を開く">
       <div id="src-full" class="src-full">
@@ -408,7 +411,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         <div class="words" id="words"></div>
         <div class="wcard" id="word-card" hidden>
           <div class="row" style="justify-content:space-between"><span class="lbl">調べた結果</span><button type="button" class="btn sm" id="word-close">閉じる</button></div>
-          <div class="status" id="word-status" hidden></div>
+          <div class="status" role="status" id="word-status" hidden></div>
           <div class="wbody" id="word-body"></div>
         </div>
       </div>
@@ -429,7 +432,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         </div>
         <div class="row" id="stop-row"><button class="btn" id="stop" hidden>中止</button></div>
         <div class="bar" id="bar-main" hidden role="progressbar" aria-label="処理中"><i></i></div>
-        <div class="status" id="status-main" hidden></div>
+        <div class="status" role="status" id="status-main" hidden></div>
       </div>
     </section>
 
@@ -455,14 +458,14 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
       <div id="pane-sum" class="pane" role="tabpanel" data-pane="sum" hidden>
         <div class="pane-in">
           <div class="row"><button class="btn" id="sum-make">要約を作る</button><span class="note">翻訳先の言語で、要点と章ごとの要約を作ります</span></div>
-          <div class="status" id="status-sum" hidden></div>
+          <div class="status" role="status" id="status-sum" hidden></div>
           <div class="sum" id="sum"></div>
         </div>
       </div>
       <div id="pane-full" class="pane" role="tabpanel" data-pane="full" hidden>
         <div class="pane-in">
           <div class="row"><button class="btn" id="full-make">全文翻訳を作る</button><span class="note">話した内容を、段落に分けた読みやすい文章にします</span></div>
-          <div class="status" id="status-full" hidden></div>
+          <div class="status" role="status" id="status-full" hidden></div>
           <div class="fulltext" id="full"></div>
           <div class="row"><button class="btn sm" id="full-copy">コピー</button><button class="btn sm" id="full-save">テキストで保存（.txt）</button></div>
         </div>
@@ -500,7 +503,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
       </div>
       <div id="pane-vocab" class="pane" role="tabpanel" data-pane="vocab" hidden>
         <div class="pane-in">
-          <div class="status" id="status-vocab" hidden></div>
+          <div class="status" role="status" id="status-vocab" hidden></div>
           <div id="vocab-main" class="pane-in">
             <div class="quiz-start">
               <div class="row">
@@ -548,7 +551,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         </div>
         <p class="note">お気に入り（★）は削除されません。削除すると、その動画の字幕・要約・全文翻訳も消えます。</p>
       </details>
-      <div class="status" id="status-hist" hidden></div>
+      <div class="status" role="status" id="status-hist" hidden></div>
     </section>
 
     <section class="panel area-stats study-only" aria-labelledby="h-stats">
@@ -567,7 +570,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
             <p class="note">元の言語のまま文字起こしします。90分を超える動画は、90分ずつに分けて処理します。</p>
             <button class="btn" id="transcribe">文字起こしする</button>
             <div class="bar" id="bar" hidden role="progressbar" aria-label="処理中"><i></i></div>
-            <div class="status" id="status" hidden></div>
+            <div class="status" role="status" id="status" hidden></div>
           </div>
           <div class="sub">
             <h3>翻訳だけする</h3>
@@ -588,7 +591,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
               <label class="btn sm" for="file-tr">字幕ファイルを選ぶ</label>
               <input id="file-tr" type="file" accept=".srt,.vtt,.txt,.zip" hidden>
             </div>
-            <div class="status" id="status2" hidden></div>
+            <div class="status" role="status" id="status2" hidden></div>
           </div>
           <div class="sub">
             <h3>字幕を保存する</h3>
@@ -601,7 +604,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         </div>
       </details>
     </section>
-  </div>
+  </main>
 </div>
 
 <dialog id="look-dlg" class="sheet" aria-labelledby="h-look">
@@ -689,7 +692,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         <label class="btn sm" for="data-import">ファイルを読み込む</label>
         <input id="data-import" type="file" accept=".json,application/json" hidden>
       </div>
-      <div class="status" id="status-data" hidden></div>
+      <div class="status" role="status" id="status-data" hidden></div>
     </div>
     <div class="sub-set guide">
       <h3>使い方ガイド</h3>
@@ -1330,12 +1333,21 @@ $("#loop").addEventListener("click",()=>setLoop(!loopCue));
 document.addEventListener("keydown",e=>{
   const tag=(e.target?.tagName||"").toLowerCase();
   if(["input","textarea","select"].includes(tag) || e.target?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.target?.getAttribute?.("role")==="tab") return; // arrow keys move between tabs there
   if(e.key===" "){ if(tag==="button"||tag==="summary") return; e.preventDefault(); togglePlay(); }
   else if(e.key==="ArrowRight"){ e.preventDefault(); nextCue(); }
   else if(e.key==="ArrowLeft"){ e.preventDefault(); prevCue(); }
   else if(e.key==="r"||e.key==="R"){ setLoop(!loopCue); }
   else if(e.key==="f"||e.key==="F"){ $("#fs").click(); }
 });
+
+/* tab lists: left/right (and Home/End) move to the next tab and open it */
+document.querySelectorAll('[role="tablist"]').forEach(list=>list.addEventListener("keydown",e=>{
+  const tabs=[...list.querySelectorAll('[role="tab"]')].filter(t=>t.offsetParent!==null), i=tabs.indexOf(document.activeElement);
+  if(i<0) return; let j=-1;
+  if(e.key==="ArrowRight") j=(i+1)%tabs.length; else if(e.key==="ArrowLeft") j=(i-1+tabs.length)%tabs.length; else if(e.key==="Home") j=0; else if(e.key==="End") j=tabs.length-1;
+  if(j<0) return; e.preventDefault(); tabs[j].focus(); tabs[j].click();
+}));
 
 /* ---------- history of videos with subtitles ---------- */
 let ytTitle="", pendingThumb=null; // pendingThumb: {k, data} captured from a local video file
@@ -2079,7 +2091,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v40";
+const APP_VERSION="v41";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
