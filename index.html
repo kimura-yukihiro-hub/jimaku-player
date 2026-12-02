@@ -690,6 +690,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <li>動画を再生すると、翻訳字幕が重なって表示されます</li>
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
+        <p>手元の動画ファイルは2GBまでです（Geminiに送れる上限）。画面収録などで大きくなった場合は、30分ずつなどに分けてください。</p>
       </details>
       <details><summary>2. 鑑賞モードと学習モード</summary>
         <p>画面の上の「鑑賞｜学習」で切り替えます。</p>
@@ -841,7 +842,15 @@ $("#file-video").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f
   if(videoUrl) URL.revokeObjectURL(videoUrl); videoUrl=URL.createObjectURL(f);
   const v=$("#video"); v.src=videoUrl; v.hidden=false; $("#ph").hidden=true; captureThumb(videoUrl, srcKey());
   const fr=document.querySelector("#screen iframe"); if(fr) fr.setAttribute("hidden","");
-  $("#file-name").textContent=f.name; renderAll(); });
+  $("#file-name").textContent=`${f.name}（${fmtSize(f.size)}）`; renderAll(); sizeNotice(f.size); });
+/* Gemini accepts one uploaded file up to 2 GB; say so before anything is sent */
+const UPLOAD_MAX=2*1024**3, UPLOAD_SLOW=1024**3;
+function fmtSize(b){ return b>=1024**3 ? `${(b/1024**3).toFixed(1)}GB` : `${Math.max(1,Math.round(b/1024**2))}MB`; }
+function sizeNotice(size){
+  if(size>UPLOAD_MAX) status("err",`この動画は${fmtSize(size)}あり、Geminiに送れる上限（2GB）を超えているため、字幕を作れません。再生はできます。字幕を作るには、30分ずつなど短く分けて収録し直してください。`,"#status-main");
+  else if(size>UPLOAD_SLOW) status("",`この動画は${fmtSize(size)}あります。字幕を作るときに動画をGeminiに送るので、時間がかかります。Wi-Fiにつないで行ってください。`,"#status-main");
+  else status("","","#status-main");
+}
 document.querySelectorAll("[data-src]").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("[data-src]").forEach(x=>x.setAttribute("aria-selected",x===b));
   $("#src-yt").hidden=b.dataset.src!=="yt"; $("#src-file").hidden=b.dataset.src!=="file"; }));
@@ -1127,6 +1136,7 @@ function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).
 $("#stop").addEventListener("click",()=>ctl?.abort());
 async function doTranscribe(say){
   if(!src) return false;
+  if(src.type==="file" && src.size>UPLOAD_MAX){ sizeNotice(src.size); say("err",`この動画は${fmtSize(src.size)}あり、Geminiに送れる上限（2GB）を超えています。30分ずつなど短く分けて収録し直してください。`); return false; }
   if(!apiKey()){ openSettings(); say("err","GeminiのAPIキーがまだ保存されていません。右上の歯車から保存してください。"); return false; }
   let dur=duration();
   if(!dur){ say("","動画の長さを確認しています…"); await sleep(1500); dur=duration(); }
@@ -2005,7 +2015,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v38";
+const APP_VERSION="v39";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
