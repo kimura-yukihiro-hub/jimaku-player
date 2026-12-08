@@ -170,6 +170,7 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .q-big{font-family:var(--f-display);font-size:1.6rem;font-weight:700;line-height:1.35;text-wrap:balance}
 .q-ans{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;justify-self:stretch}
 .q-grade{justify-self:stretch}
+.spk{display:grid;gap:6px;margin-top:10px}
 .q-grade .btn{flex:1;min-height:48px}
 .list.editing{max-height:70vh}
 .cue.edit{grid-template-columns:minmax(0,1fr);gap:8px;cursor:default}
@@ -429,6 +430,13 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         <div id="make-done" class="make-done" hidden>
           <span class="chip ok" id="make-chip">✓ 字幕あり</span>
           <button type="button" class="btn sm" id="make-change">別の言語で作る</button>
+        </div>
+        <div class="spk" id="spk-box" hidden>
+          <label class="lbl" for="spk">話し手（翻訳の一人称・語尾に使います）</label>
+          <div class="row">
+            <input id="spk" type="text" class="grow" maxlength="200" autocomplete="off" placeholder="例：女性1人（20代）、男性の聞き手">
+            <button type="button" class="btn sm" id="spk-redo" hidden>この内容で訳し直す</button>
+          </div>
         </div>
         <div class="row" id="stop-row"><button class="btn" id="stop" hidden>中止</button></div>
         <div class="bar" id="bar-main" hidden role="progressbar" aria-label="処理中"><i></i></div>
@@ -703,6 +711,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <li>動画を再生すると、翻訳字幕が重なって表示されます</li>
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
+        <p>文字起こしのときに、声から話し手（女性1人、男性の聞き手など）を判断して「話し手」の欄に入れます。翻訳はこれをもとに一人称や語尾を選びます。違っていたら書き直して「この内容で訳し直す」を押してください。</p>
         <p>手元の動画ファイルは2GBまでです（Geminiに送れる上限）。画面収録などで大きくなった場合は、30分ずつなどに分けてください。</p>
         <p>長い動画の字幕づくりが途中で止まったり失敗したりしても、できた分は保存されます。もう一度「字幕を作る」を押すと続きから作ります。手元の動画は、送ってから40時間以内なら送り直しません。</p>
       </details>
@@ -806,19 +815,19 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}; // cues; weak: sentence text -> last dictation score
+let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}, speakers="", transSpk=""; // speakers: who talks (gender, age, relation), used by every translation; cues; weak: sentence text -> last dictation score
 let srcExpanded=false, makeOpen=false;
 const WEAK_BELOW=70, WEAK_CLEAR=90; // a sentence scored below 70% is kept for review; 90% or more takes it off the list
 const weakIdx=()=>orig.map((c,i)=>weak[c.text]!=null?i:-1).filter(i=>i>=0);
 
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak})); touchHistory(); } }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak,speakers,transSpk})); touchHistory(); } }
 /* clears everything derived from the subtitles; keepOrig keeps the transcript itself */
-function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; } trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
+function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; speakers=""; } transSpk=""; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
 function hasTranslation(code){ return trans.length>0 && transLang===code; }
 function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; speakers=typeof s.speakers==="string"?s.speakers:""; transSpk=typeof s.transSpk==="string"?s.transSpk:speakers; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -973,6 +982,7 @@ function renderList(){
         try{
           const prev=trans[i-1]?.text||"", next=trans[i+1]?.text||"";
           const prompt=`次の原文を「${langName($("#target").value)}」の字幕として訳し直してください。前後の字幕と自然につながるようにし、${CJK.has($("#target").value)?"全角32文字以内":"半角84文字以内"}で、訳文だけを1行で出力してください。
+${speakerRule()}
 前の字幕: ${prev}
 原文: ${source}
 次の字幕: ${next}
@@ -1021,6 +1031,7 @@ document.querySelectorAll("[data-listsrc]").forEach(b=>b.addEventListener("click
 $("#list-edit").addEventListener("click",()=>{ editing=!editing; if(!editing){ clearTimeout(saveTimer); saveSubs(); } renderList(); lastKey=""; tick(); });
 /* enable/disable buttons only; cheap enough to call on every state change */
 function updateControls(){
+  renderSpk();
   $("#dl-orig").disabled=!orig.length; $("#dl-tr").disabled=!trans.length; $("#dl-both").disabled=!(trans.length&&orig.length);
   $("#transcribe").disabled=running||!src; $("#make-all").disabled=running||!src; $("#tr-gemini").disabled=running||!orig.length; $("#tr-studio").disabled=!orig.length;
   $("#sum-make").disabled=running||!orig.length; const noCues=!activeCues().length; ["#prev-cue","#next-cue","#loop"].forEach(id=>$(id).disabled=noCues);
@@ -1117,9 +1128,17 @@ async function uploadFile(f, onState, signal){
 
 /* transcription */
 let ctl=null;
+/* every translation prompt gets the speaker note and the rule for gendered words */
+function speakerRule(){
+  return `話し手の情報：${speakers.trim()||"（不明）"}
+- 一人称・二人称・語尾・敬語は、話し手の性別・年齢・相手との関係に合わせる（例：女性の話し手に「俺」「僕」「〜だぜ」を使わない）。
+- 話し手の性別などが判断できないときは、性別がわかる一人称（俺・僕・あたし）や語尾を推測で使わず、「私」など中立的な言い方にする。`;
+}
+const SPK_LINE=/^\s*SPEAKERS?\s*[:：]\s*(.+)$/im;
 function tPrompt(a,b,whole){
   return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
-SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}SRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
+SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}${a===0?`
+ただし最初の1行だけは、声から判断した話し手の情報を「SPEAKERS: 」に続けて日本語で短く書いてください（例：SPEAKERS: 女性1人（20代くらい・主に話す）、男性1人（聞き手））。`:""}それ以外にSRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* Gemini sometimes wraps JSON in prose or code fences: take the outermost [...] or {...} */
@@ -1185,6 +1204,7 @@ async function doTranscribe(say){
       const a=tp.upto, b=Math.min(dur,a+CHUNK), whole=a===0&&b>=dur;
       say("",`文字起こし中…${whole?"":`（${fmtShort(a)}〜${fmtShort(b)} / ${fmtShort(dur)}）`}${resumed&&guard===0?"\n前回の続きから作っています。":""}\n動画の長さによって、1〜数分かかります。`);
       const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,whole)},media],{signal:ctl.signal});
+      if(a===0){ const m=text.match(SPK_LINE); if(m) tp.speakers=m[1].trim().slice(0,200); }
       let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
       if(a>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5 && c.start>=a-1);
@@ -1198,7 +1218,7 @@ async function doTranscribe(say){
     for(let i=0;i<fresh.length-1;i++) if(fresh[i].end>fresh[i+1].start) fresh[i].end=fresh[i+1].start;
     store.del(TPART+k);
     if(!fresh.length){ say("err","話し声が見つかりませんでした。今までの字幕はそのまま残しています。"); return false; }
-    resetSubs(); orig=fresh; saveSubs(); renderAll();
+    const note=speakers; resetSubs(); orig=fresh; speakers=note||tp.speakers||""; saveSubs(); renderAll();
     say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){ reportError(say,e,leftMsg()); return false; }
@@ -1229,6 +1249,7 @@ async function translateChunk(a,b,code,ctx,signal){
 - ${rule}。長い文は、同じ from〜to のまま複数の字幕に分けて順に並べてよい。改行は入れない。
 - 聞き間違いと思われる語は文脈から自然に補正する。判断できない固有名詞は原文の表記のまま。
 - 話されていない内容を足さない。字幕として自然な口語にする。
+${speakerRule()}
 ${CJK.has(code)?"- 文の区切りには句読点（、。）を使い、空白で区切らない。":""}
 ${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さない）:\n${ctx}\n`:""}
 返答は次の形式のJSON配列のみ: [{"from":0,"to":1,"text":"字幕"}]
@@ -1249,7 +1270,7 @@ ${lines}`;
 async function doTranslate(say){
   if(!orig.length) return false;
   const code=$("#target").value; store.set("jp-target",code);
-  const chunks=chunkCues(orig); const sig=`${code}|${orig.length}|${chunks.length}`;
+  const chunks=chunkCues(orig); const sig=`${code}|${orig.length}|${chunks.length}|${speakers}`;
   const parts = trPartial?.sig===sig ? trPartial.parts.slice() : [];
   const already=parts.filter(Boolean).length;
   transLang=""; // marks the translation as unfinished until every chunk is done
@@ -1264,7 +1285,7 @@ async function doTranslate(say){
     }
     trans=parts.flat().sort((x,y)=>x.start-y.start);
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    transLang=code; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
+    transLang=code; transSpk=speakers; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     const kept=parts.filter(Boolean).length; const more=kept?`\n翻訳済みの部分（${kept} / ${chunks.length}区間）は保存しました。もう一度押すと続きから再開します。`:"";
@@ -1515,6 +1536,7 @@ async function doFull(say){
 - 省略や要約をせず、すべて訳す。
 - 聞き間違いと思われる語は文脈から補正する。判断できない固有名詞は原文の表記のまま。
 - 話の区切りで段落を分け、段落の間は空行にする。${CJK.has(code)?"句読点（、。）を使う。":""}
+${speakerRule()}
 - 訳文だけを出力する。見出しや前置きは書かない。
 ${i>0&&done[i-1]?`\n直前の部分の訳の最後（文体と用語をそろえる参考。訳し直さない）:\n${done[i-1].slice(-400)}\n`:""}
 文字起こし:
@@ -1857,8 +1879,18 @@ function renderMake(){
   const showNew = !done || makeOpen || running;
   $("#make-new").hidden=!showNew; $("#make-done").hidden=showNew;
   $("#make-chip").textContent=`✓ ${langName(transLang||code)}の字幕あり`;
+  renderSpk();
   $("#make-all").textContent = !orig.length ? "字幕を作る（文字起こし → 翻訳）" : (trans.length && transLang && transLang!==code ? `${langName(code)}に翻訳する` : "翻訳字幕を作る");
 }
+function renderSpk(){
+  $("#spk-box").hidden=!orig.length;
+  if(document.activeElement!==$("#spk")) $("#spk").value=speakers;
+  $("#spk-redo").hidden=!(trans.length && transLang && speakers!==transSpk) || running;
+}
+$("#spk").addEventListener("input",()=>{ speakers=$("#spk").value.slice(0,200); saveSubs(); renderSpk(); });
+$("#spk-redo").addEventListener("click",()=>{ if(running) return; $("#target").value=transLang||$("#target").value;
+  runJob(async say=>{ const keep={trans,transLang,transSpk}; trans=[]; transLang=""; trPartial=null;
+    if(!await doTranslate(say) && !trans.length){ ({trans,transLang,transSpk}=keep); saveSubs(); renderAll(); } },"#status-main"); });
 $("#make-change").addEventListener("click",()=>{ makeOpen=true; renderMake(); $("#target").focus(); });
 $("#target").addEventListener("change",()=>{ renderMake(); });
 $("#look-open").addEventListener("click",()=>{ const d=$("#look-dlg"); try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } });
@@ -2091,7 +2123,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v41";
+const APP_VERSION="v42";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
