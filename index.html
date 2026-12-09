@@ -171,6 +171,15 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .q-ans{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;justify-self:stretch}
 .q-grade{justify-self:stretch}
 .spk{display:grid;gap:6px;margin-top:10px}
+.ppl{display:grid;gap:6px}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.prow .note{grid-column:2 / -1;margin:0}
+.who{display:inline-block;min-width:1.6em;margin-right:6px;padding:1px 7px;border-radius:999px;font-size:.75rem;font-weight:700;text-align:center;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);vertical-align:1px}
+.who[data-g="f"]{border-color:#C2588A;color:#A63C70}
+.who[data-g="m"]{border-color:#3C6FB0;color:#2D5E9E}
+:root[data-look="theater"] .who[data-g="f"]{color:#F2A0C4;border-color:#F2A0C4}
+:root[data-look="theater"] .who[data-g="m"]{color:#9CC2F2;border-color:#9CC2F2}
+.who-sel{max-width:12em}
 .q-grade .btn{flex:1;min-height:48px}
 .list.editing{max-height:70vh}
 .cue.edit{grid-template-columns:minmax(0,1fr);gap:8px;cursor:default}
@@ -432,10 +441,15 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <button type="button" class="btn sm" id="make-change">別の言語で作る</button>
         </div>
         <div class="spk" id="spk-box" hidden>
-          <label class="lbl" for="spk">話し手（翻訳の一人称・語尾に使います）</label>
+          <span class="lbl">話し手（翻訳の一人称・語尾に使います）</span>
+          <div class="ppl" id="ppl"></div>
+          <label class="lbl" for="spk">メモ（全体）</label>
           <div class="row">
             <input id="spk" type="text" class="grow" maxlength="200" autocomplete="off" placeholder="例：女性1人（20代）、男性の聞き手">
-            <button type="button" class="btn sm" id="spk-redo" hidden>この内容で訳し直す</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn sm" id="ppl-add">話し手を追加</button>
+            <button type="button" class="btn sm primary" id="spk-redo" hidden>この内容で訳し直す</button>
           </div>
         </div>
         <div class="row" id="stop-row"><button class="btn" id="stop" hidden>中止</button></div>
@@ -711,7 +725,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <li>動画を再生すると、翻訳字幕が重なって表示されます</li>
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
-        <p>文字起こしのときに、声から話し手（女性1人、男性の聞き手など）を判断して「話し手」の欄に入れます。翻訳はこれをもとに一人称や語尾を選びます。違っていたら書き直して「この内容で訳し直す」を押してください。</p>
+        <p>文字起こしのときに、声で話し手を聞き分けて、行ごとに A・B などの印を付けます。動画の下の「話し手」で、人ごとに名前と性別（自動／男性／女性）を決められます。翻訳はこれをもとに一人称や語尾を選びます。変えたら「この内容で訳し直す」を押してください。聞き分けが違う行は、「字幕を直す」で行ごとに話し手を付け替えられます。前に作った動画は印がないので、「メモ（全体）」に書くか、文字起こしをやり直してください。</p>
         <p>手元の動画ファイルは2GBまでです（Geminiに送れる上限）。画面収録などで大きくなった場合は、30分ずつなどに分けてください。</p>
         <p>長い動画の字幕づくりが途中で止まったり失敗したりしても、できた分は保存されます。もう一度「字幕を作る」を押すと続きから作ります。手元の動画は、送ってから40時間以内なら送り直しません。</p>
       </details>
@@ -815,19 +829,20 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}, speakers="", transSpk=""; // speakers: who talks (gender, age, relation), used by every translation; cues; weak: sentence text -> last dictation score
+let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}, speakers="", transSpk="", people={}; // speakers: free note on who talks; people: {A:{name,g:""|"m"|"f",desc}} for the [A] marks on cues; both used by every translation; cues; weak: sentence text -> last dictation score
+const GENDER={m:"男性",f:"女性"};
 let srcExpanded=false, makeOpen=false;
 const WEAK_BELOW=70, WEAK_CLEAR=90; // a sentence scored below 70% is kept for review; 90% or more takes it off the list
 const weakIdx=()=>orig.map((c,i)=>weak[c.text]!=null?i:-1).filter(i=>i>=0);
 
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak,speakers,transSpk})); touchHistory(); } }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak,speakers,transSpk,people})); touchHistory(); } }
 /* clears everything derived from the subtitles; keepOrig keeps the transcript itself */
-function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; speakers=""; } transSpk=""; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
+function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; speakers=""; people={}; } transSpk=""; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
 function hasTranslation(code){ return trans.length>0 && transLang===code; }
 function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; speakers=typeof s.speakers==="string"?s.speakers:""; transSpk=typeof s.transSpk==="string"?s.transSpk:speakers; if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; speakers=typeof s.speakers==="string"?s.speakers:""; people=s.people&&typeof s.people==="object"&&!Array.isArray(s.people)?s.people:{}; transSpk=typeof s.transSpk==="string"?s.transSpk:speakers; if(transSpk===speakers) transSpk=spkSig(); /* older saves kept only the note */ if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -945,7 +960,9 @@ function renderList(){
     if(!editing){
       const b=document.createElement("button"); b.className="cue"; b.dataset.i=i;
       const t=document.createElement("time"); t.textContent=fmtShort(c.start);
-      const x=document.createElement("span"); x.className="t"; x.textContent=c.text;
+      const x=document.createElement("span"); x.className="t";
+      if(c.spk){ const w=document.createElement("span"); w.className="who"; w.dataset.g=genderOf(c.spk); w.textContent=personName(c.spk); x.append(w); }
+      x.append(c.text);
       const o=document.createElement("span"); o.className="o"; o.textContent=showOrigLine?(c.orig||""):"";
       const rdText = !readStyle() ? "" : showOrigLine ? orig.filter(x=>x.start<c.end-0.05&&x.end>c.start+0.05).map(x=>readingFor(x.text)).filter(Boolean).join(" ") : readingFor(c.text);
       const rd=document.createElement("span"); rd.className="rd"; rd.textContent=rdText;
@@ -972,12 +989,21 @@ function renderList(){
     const acts=document.createElement("div"); acts.className="row";
     const play=document.createElement("button"); play.type="button"; play.className="btn sm"; play.textContent="この場面を再生"; play.addEventListener("click",()=>seek(c.start+offset+0.01));
     acts.append(play);
+    if(peopleIds().length){
+      const who=document.createElement("select"); who.className="who-sel"; who.setAttribute("aria-label",`${fmtShort(c.start)}の話し手`);
+      who.append(new Option("話し手なし",""));
+      for(const id of peopleIds()){ const g=genderOf(id); who.append(new Option(`${personName(id)}${personName(id)!==id?`（${id}）`:""}${g?"・"+GENDER[g]:""}`,id)); }
+      who.value=c.spk||"";
+      who.addEventListener("change",()=>{ if(who.value) c.spk=who.value; else delete c.spk; saveSubs(); renderSpk(); });
+      acts.append(who);
+    }
     if(a===trans){
       const re=document.createElement("button"); re.type="button"; re.className="btn sm"; re.textContent="Geminiで訳し直す";
       re.addEventListener("click",async()=>{
         if(!apiKey()){ openSettings(); return; }
-        const source=orig.filter(o=>o.start<c.end-0.05&&o.end>c.start+0.05).map(o=>o.text).join(" ")||c.orig||"";
-        if(!source){ re.textContent="原文がないため訳し直せません"; return; }
+        const srcCues=orig.filter(o=>o.start<c.end-0.05&&o.end>c.start+0.05);
+        const source=(c.spk?`[${c.spk}] `:"")+(srcCues.map(o=>c.spk?o.text:tagged(o)).join(" ")||c.orig||"");
+        if(!srcCues.length && !c.orig){ re.textContent="原文がないため訳し直せません"; return; }
         re.disabled=true; re.textContent="訳しています…";
         try{
           const prev=trans[i-1]?.text||"", next=trans[i+1]?.text||"";
@@ -988,7 +1014,7 @@ ${speakerRule()}
 次の字幕: ${next}
 今の訳（直したい）: ${c.text}`;
           const {text}=await gemini([{type:"text",text:prompt}]);
-          c.text=text.trim().split("\n")[0]; ta.value=c.text; lastKey=""; saveSubs(); re.textContent="訳し直しました";
+          c.text=stripTags(text.trim().split("\n")[0]); ta.value=c.text; lastKey=""; saveSubs(); re.textContent="訳し直しました";
         }catch(e){ re.textContent="訳し直せませんでした"; }
         finally{ re.disabled=false; setTimeout(()=>{ re.textContent="Geminiで訳し直す"; },2500); }
       });
@@ -1010,7 +1036,7 @@ ${speakerRule()}
       }
       const a1=t.slice(0,pos).trim(), b1=t.slice(pos).trim(); if(!a1||!b1) return;
       const cut=Math.round((c.start+(c.end-c.start)*a1.length/(a1.length+b1.length))*10)/10;
-      const nc={start:cut,end:c.end,text:b1}; if("orig" in c) nc.orig="";
+      const nc={start:cut,end:c.end,text:b1}; if("orig" in c) nc.orig=""; if(c.spk) nc.spk=c.spk;
       c.end=cut; c.text=a1; a.splice(a.indexOf(c)+1,0,nc); saveSubs(); renderAll();
     });
     const join=document.createElement("button"); join.type="button"; join.className="btn sm"; join.textContent="次とつなげる"; join.disabled=i>=a.length-1;
@@ -1129,16 +1155,31 @@ async function uploadFile(f, onState, signal){
 /* transcription */
 let ctl=null;
 /* every translation prompt gets the speaker note and the rule for gendered words */
+function peopleIds(){ return Object.keys(people).filter(id=>/^[A-Z]$/.test(id)).sort(); }
+function guessGender(desc){ return /女/.test(desc||"")?"f":/男/.test(desc||"")?"m":""; }
+function genderOf(id){ const x=people[id]; return x ? (x.g||guessGender(x.desc)) : ""; }
+function personName(id){ const x=people[id]; return x?.name?.trim() || id; }
+/* what a translation depends on: when this changes, the translation can be redone */
+function spkSig(){ return JSON.stringify([speakers.trim(), peopleIds().map(id=>[id,people[id].name||"",genderOf(id)]), orig.map(c=>c.spk||"").join("")]); }
+const tagged=c=>(c.spk?`[${c.spk}] `:"")+c.text;
+const stripTags=t=>String(t).replace(/^\s*[\[［][A-Z][\]］]\s*/,"").replace(/\s*[\[［][A-Z][\]］]\s*/g," ").trim();
 function speakerRule(){
-  return `話し手の情報：${speakers.trim()||"（不明）"}
+  const ids=peopleIds();
+  const table= ids.length ? `\n行の先頭の [A] [B] などは話し手の印です。\n${ids.map(id=>{ const x=people[id], g=genderOf(id);
+    return `[${id}] ${x.name?.trim()?`名前：${x.name.trim()}　`:""}${x.g?GENDER[x.g]+"（確定）":(x.desc||(g?GENDER[g]:"性別不明"))}`; }).join("\n")}
+- 訳文には話し手の印（[A] など）を書かない。
+- 話し手が違う行は、1つの字幕にまとめない。` : "";
+  return `話し手の情報：${speakers.trim()||(ids.length?"下の一覧のとおり":"（不明）")}${table}
 - 一人称・二人称・語尾・敬語は、話し手の性別・年齢・相手との関係に合わせる（例：女性の話し手に「俺」「僕」「〜だぜ」を使わない）。
 - 話し手の性別などが判断できないときは、性別がわかる一人称（俺・僕・あたし）や語尾を推測で使わず、「私」など中立的な言い方にする。`;
 }
 const SPK_LINE=/^\s*SPEAKERS?\s*[:：]\s*(.+)$/im;
-function tPrompt(a,b,whole){
+function tPrompt(a,b,whole,known){
   return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
-SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}${a===0?`
-ただし最初の1行だけは、声から判断した話し手の情報を「SPEAKERS: 」に続けて日本語で短く書いてください（例：SPEAKERS: 女性1人（20代くらい・主に話す）、男性1人（聞き手））。`:""}それ以外にSRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
+SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}
+各字幕の文の先頭に、声で聞き分けた話し手の印 [A] [B] [C]… を付けてください（同じ人には同じ印。話し手が替わるところで字幕を分ける）。${a===0?`
+最初の1行だけは「SPEAKERS: 」に続けて、各印の人の性別・おおよその年齢・役割を日本語で、次の形で書いてください：SPEAKERS: A=女性（20代くらい・主に話す）; B=男性（聞き手）`:known?`
+これまでの話し手：${known}（同じ人には同じ印を使い、新しい人には次の文字を使う）`:""}それ以外にSRT以外の文章は書かないでください。話し声がまったくなければ NO_SPEECH とだけ出力してください。`;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* Gemini sometimes wraps JSON in prose or code fences: take the outermost [...] or {...} */
@@ -1203,9 +1244,14 @@ async function doTranscribe(say){
     for(let guard=0; tp.upto<dur-1 && guard<40; guard++){
       const a=tp.upto, b=Math.min(dur,a+CHUNK), whole=a===0&&b>=dur;
       say("",`文字起こし中…${whole?"":`（${fmtShort(a)}〜${fmtShort(b)} / ${fmtShort(dur)}）`}${resumed&&guard===0?"\n前回の続きから作っています。":""}\n動画の長さによって、1〜数分かかります。`);
-      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,whole)},media],{signal:ctl.signal});
-      if(a===0){ const m=text.match(SPK_LINE); if(m) tp.speakers=m[1].trim().slice(0,200); }
+      tp.people=tp.people||{};
+      const known=Object.entries(tp.people).map(([id,x])=>`${id}=${x.desc||"不明"}`).join("; ");
+      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,whole,known)},media],{signal:ctl.signal});
+      const sm=text.match(SPK_LINE);
+      if(sm){ let n=0; for(const part of sm[1].split(/[;；]/)){ const m=part.match(/^\s*([A-Z])\s*[=＝:：]\s*(.+?)\s*$/); if(m){ n++; if(!tp.people[m[1]]) tp.people[m[1]]={name:"",g:"",desc:m[2].slice(0,60)}; } }
+        if(!n && a===0) tp.speakers=sm[1].trim().slice(0,200); }
       let cues = /NO_SPEECH/.test(text)&&!TIMING.test(text) ? [] : parseSrt(text);
+      cues=cues.map(c=>{ const m=c.text.match(/^\s*[\[［]\s*([A-Z])\s*[\]］]/); const t=stripTags(c.text); if(m && !tp.people[m[1]]) tp.people[m[1]]={name:"",g:"",desc:""}; return m?{...c,text:t,spk:m[1]}:{...c,text:t}; }).filter(c=>c.text);
       if(a>0 && cues.length && cues[0].start < a-30) cues=cues.map(c=>({...c,start:c.start+a,end:c.end+a}));
       cues=cues.filter(c=>c.start<dur+5 && c.start>=a-1);
       // a cut-off answer: drop the last (maybe unfinished) line and ask again from there
@@ -1218,7 +1264,7 @@ async function doTranscribe(say){
     for(let i=0;i<fresh.length-1;i++) if(fresh[i].end>fresh[i+1].start) fresh[i].end=fresh[i+1].start;
     store.del(TPART+k);
     if(!fresh.length){ say("err","話し声が見つかりませんでした。今までの字幕はそのまま残しています。"); return false; }
-    const note=speakers; resetSubs(); orig=fresh; speakers=note||tp.speakers||""; saveSubs(); renderAll();
+    const note=speakers; resetSubs(); orig=fresh; speakers=note||tp.speakers||""; people=tp.people||{}; saveSubs(); renderAll();
     say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){ reportError(say,e,leftMsg()); return false; }
@@ -1240,7 +1286,7 @@ function chunkCues(cues,target=60,maxChars=3200){ const out=[]; let i=0;
     out.push([i,j]); i=j; } return out; }
 const langName=c=>(LANGS.find(l=>l[1]===c)||[c])[0];
 async function translateChunk(a,b,code,ctx,signal){
-  const n=b-a, lines=orig.slice(a,b).map((c,i)=>`${i}: ${c.text}`).join("\n");
+  const n=b-a, lines=orig.slice(a,b).map((c,i)=>`${i}: ${tagged(c)}`).join("\n");
   const rule=CJK.has(code)?"1つの字幕は全角32文字以内":"1つの字幕は半角84文字以内";
   const prompt=`あなたはプロの映像字幕翻訳者です。以下は動画の文字起こしを番号付きの行で並べたものです。これを「${langName(code)}」の字幕にしてください。原文がすでに${langName(code)}なら、翻訳せずに読みやすく整えるだけにしてください。
 ルール:
@@ -1258,19 +1304,19 @@ ${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さ�
 ${lines}`;
   const {text}=await gemini([{type:"text",text:prompt}],{signal});
   const arr=parseJsonFrom(text,"[","翻訳結果の形式が崩れました。もう一度押すと、続きから翻訳します。");
-  const items=[]; for(const e of (Array.isArray(arr)?arr:[])){ let f=Math.round(Number(e?.from)),t=Math.round(Number(e?.to)); const tx=String(e?.text??"").trim();
+  const items=[]; for(const e of (Array.isArray(arr)?arr:[])){ let f=Math.round(Number(e?.from)),t=Math.round(Number(e?.to)); const tx=stripTags(e?.text??"");
     if(!tx||!Number.isFinite(f)||!Number.isFinite(t)) continue; f=Math.min(Math.max(f,0),n-1); t=Math.min(Math.max(t,f),n-1); items.push({f,t,tx}); }
   if(!items.length) throw {user:"翻訳結果が空でした。もう一度試してください。"};
   const res=[]; for(let k=0;k<items.length;){ let m=k; while(m+1<items.length&&items[m+1].f===items[k].f&&items[m+1].t===items[k].t) m++;
     const s=orig[a+items[k].f].start,e=orig[a+items[k].t].end, o=orig.slice(a+items[k].f,a+items[k].t+1).map(c=>c.text).join(" ");
     const tot=items.slice(k,m+1).reduce((x,y)=>x+y.tx.length,0)||1; let cur=s;
-    for(let q=k;q<=m;q++){ const d=(e-s)*items[q].tx.length/tot; res.push({start:cur,end:cur+d,text:items[q].tx,orig:q===k?o:""}); cur+=d; } k=m+1; }
+    for(let q=k;q<=m;q++){ const d=(e-s)*items[q].tx.length/tot; const sp=orig[a+items[k].f].spk; res.push({start:cur,end:cur+d,text:items[q].tx,orig:q===k?o:"",...(sp?{spk:sp}:{})}); cur+=d; } k=m+1; }
   return res;
 }
 async function doTranslate(say){
   if(!orig.length) return false;
   const code=$("#target").value; store.set("jp-target",code);
-  const chunks=chunkCues(orig); const sig=`${code}|${orig.length}|${chunks.length}|${speakers}`;
+  const chunks=chunkCues(orig); const sig=`${code}|${orig.length}|${chunks.length}|${spkSig()}`;
   const parts = trPartial?.sig===sig ? trPartial.parts.slice() : [];
   const already=parts.filter(Boolean).length;
   transLang=""; // marks the translation as unfinished until every chunk is done
@@ -1285,7 +1331,7 @@ async function doTranslate(say){
     }
     trans=parts.flat().sort((x,y)=>x.start-y.start);
     for(let i=0;i<trans.length-1;i++) if(trans[i].end>trans[i+1].start) trans[i].end=trans[i+1].start;
-    transLang=code; transSpk=speakers; trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
+    transLang=code; transSpk=spkSig(); trPartial=null; makeOpen=false; saveSubs(); renderAll(); say("ok",`翻訳字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){
     const kept=parts.filter(Boolean).length; const more=kept?`\n翻訳済みの部分（${kept} / ${chunks.length}区間）は保存しました。もう一度押すと続きから再開します。`:"";
@@ -1523,7 +1569,7 @@ $("#sum-make").addEventListener("click",()=>runJob(doSummary,"#status-sum"));
 /* ---------- full-text translation with Gemini ---------- */
 let fullText=null; // {lang, text}
 function textPieces(size=6000){ const out=[]; let cur="";
-  for(const c of orig){ const line=c.text; if(cur.length+line.length>size && cur){ out.push(cur); cur=""; } cur+=(cur?"\n":"")+line; }
+  for(const c of orig){ const line=tagged(c); if(cur.length+line.length>size && cur){ out.push(cur); cur=""; } cur+=(cur?"\n":"")+line; }
   if(cur) out.push(cur); return out; }
 async function doFull(say){
   if(!orig.length) return false;
@@ -1542,7 +1588,7 @@ ${i>0&&done[i-1]?`\n直前の部分の訳の最後（文体と用語をそろえ
 文字起こし:
 ${pieces[i]}`;
       const {text}=await gemini([{type:"text",text:prompt}],{signal:ctl.signal});
-      done[i]=text.trim();
+      done[i]=text.trim().split("\n").map(l=>l.replace(/^\s*[\[［][A-Z][\]］]\s*/,"")).join("\n");
       fullText={lang:code, text:done.filter(Boolean).join("\n\n")}; renderFull();
       progress((i+1)/pieces.length);
     }
@@ -1885,8 +1931,33 @@ function renderMake(){
 function renderSpk(){
   $("#spk-box").hidden=!orig.length;
   if(document.activeElement!==$("#spk")) $("#spk").value=speakers;
-  $("#spk-redo").hidden=!(trans.length && transLang && speakers!==transSpk) || running;
+  $("#spk-redo").hidden=!(trans.length && transLang && spkSig()!==transSpk) || running;
+  renderPeople();
 }
+/* one row per speaker mark: name and gender (auto uses what Gemini heard) */
+function renderPeople(){
+  const box=$("#ppl"), ids=peopleIds();
+  const sig=JSON.stringify(ids)+JSON.stringify(orig.map(c=>c.spk||"").join(""));
+  if(box.dataset.sig===sig && box.contains(document.activeElement)) return; // keep focus while typing
+  box.dataset.sig=sig; box.replaceChildren();
+  for(const id of ids){
+    const x=people[id], row=document.createElement("div"); row.className="prow";
+    const tag=document.createElement("span"); tag.className="who"; tag.dataset.g=genderOf(id); tag.textContent=id;
+    const nm=document.createElement("input"); nm.type="text"; nm.maxLength=30; nm.placeholder="名前（なくてもよい）"; nm.value=x.name||""; nm.setAttribute("aria-label",`話し手${id}の名前`);
+    nm.addEventListener("input",()=>{ x.name=nm.value; saveSubs(); $("#spk-redo").hidden=!(trans.length && transLang && spkSig()!==transSpk) || running; renderList(); });
+    const g=document.createElement("select"); g.setAttribute("aria-label",`話し手${id}の性別`);
+    const auto=guessGender(x.desc);
+    g.append(new Option(auto?`自動（${GENDER[auto]}）`:"自動（不明）",""),new Option("男性","m"),new Option("女性","f"));
+    g.value=x.g||"";
+    g.addEventListener("change",()=>{ x.g=g.value; tag.dataset.g=genderOf(id); saveSubs(); renderSpk(); renderList(); });
+    const n=orig.filter(c=>c.spk===id).length;
+    const info=document.createElement("span"); info.className="note"; info.textContent=`${x.desc?x.desc+"・":""}${n}行`;
+    row.append(tag,nm,g,info); box.append(row);
+  }
+  box.hidden=!ids.length;
+}
+$("#ppl-add").addEventListener("click",()=>{ const id="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(l=>!people[l]); if(!id) return; people[id]={name:"",g:"",desc:""}; saveSubs(); renderSpk(); renderList();
+  status("",`話し手${id}を追加しました。「字幕を直す」で、この人が話している行の話し手を${id}に変えてください。`,"#status-main"); });
 $("#spk").addEventListener("input",()=>{ speakers=$("#spk").value.slice(0,200); saveSubs(); renderSpk(); });
 $("#spk-redo").addEventListener("click",()=>{ if(running) return; $("#target").value=transLang||$("#target").value;
   runJob(async say=>{ const keep={trans,transLang,transSpk}; trans=[]; transLang=""; trPartial=null;
@@ -2123,7 +2194,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v42";
+const APP_VERSION="v43";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
