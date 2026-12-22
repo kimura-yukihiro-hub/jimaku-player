@@ -434,7 +434,6 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
             <label class="lbl" for="target">翻訳先</label>
             <select id="target"></select>
           </div>
-          <label class="chk"><input type="checkbox" id="song"> 歌の動画（歌詞の字幕にする）</label>
           <div class="row">
             <button class="btn primary grow" id="make-all">字幕を作る（文字起こし → 翻訳）</button>
           </div>
@@ -443,6 +442,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
           <span class="chip ok" id="make-chip">✓ 字幕あり</span>
           <button type="button" class="btn sm" id="make-change">別の言語で作る</button>
         </div>
+        <label class="chk" id="song-row"><input type="checkbox" id="song"> 歌の動画（歌詞の字幕にする）</label>
         <div class="spk" id="spk-box" hidden>
           <span class="lbl">話し手（翻訳の一人称・語尾に使います）</span>
           <div class="ppl" id="ppl"></div>
@@ -1942,7 +1942,7 @@ function renderMake(){
   const showNew = !done || makeOpen || running;
   $("#make-new").hidden=!showNew; $("#make-done").hidden=showNew;
   $("#make-chip").textContent=`✓ ${langName(transLang||code)}の字幕あり`;
-  renderSpk(); $("#song").checked=song;
+  renderSpk(); $("#song").checked=song; $("#song-row").hidden=!src;
   $("#make-all").textContent = !orig.length ? "字幕を作る（文字起こし → 翻訳）" : (trans.length && transLang && transLang!==code ? `${langName(code)}に翻訳する` : "翻訳字幕を作る");
 }
 function renderSpk(){
@@ -1980,7 +1980,7 @@ $("#spk-redo").addEventListener("click",()=>{ if(running) return; $("#target").v
   runJob(async say=>{ const keep={trans,transLang,transSpk}; trans=[]; transLang=""; trPartial=null;
     if(!await doTranslate(say) && !trans.length){ ({trans,transLang,transSpk}=keep); saveSubs(); renderAll(); } },"#status-main"); });
 $("#song").addEventListener("change",()=>{ song=$("#song").checked; if(orig.length) saveSubs();
-  status("", song&&orig.length ? "歌の動画にしました。今の字幕を歌詞として作り直すには、「詳しい操作」の「文字起こしする」から作り直してください（無料枠を1回分使います）。" : "", "#status-main"); });
+  status("", song&&orig.length ? "歌の動画にしました。今の字幕を歌詞として作り直すには、下の「詳しい操作」を開いて「文字起こしする」を押し、そのあと「翻訳字幕を作る」を押してください（無料枠を使います）。" : "", "#status-main"); });
 $("#make-change").addEventListener("click",()=>{ makeOpen=true; renderMake(); $("#target").focus(); });
 $("#target").addEventListener("change",()=>{ renderMake(); });
 $("#look-open").addEventListener("click",()=>{ const d=$("#look-dlg"); try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } });
@@ -2213,7 +2213,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v44";
+const APP_VERSION="v45";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
