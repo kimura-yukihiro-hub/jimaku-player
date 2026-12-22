@@ -171,6 +171,8 @@ details ol{margin:6px 0 0;padding-left:1.3em}
 .q-ans{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;justify-self:stretch}
 .q-grade{justify-self:stretch}
 .spk{display:grid;gap:6px;margin-top:10px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0}
 .ppl{display:grid;gap:6px}
 .prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 8px;align-items:center}
 .prow .note{grid-column:2 / -1;margin:0}
@@ -432,6 +434,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
             <label class="lbl" for="target">翻訳先</label>
             <select id="target"></select>
           </div>
+          <label class="chk"><input type="checkbox" id="song"> 歌の動画（歌詞の字幕にする）</label>
           <div class="row">
             <button class="btn primary grow" id="make-all">字幕を作る（文字起こし → 翻訳）</button>
           </div>
@@ -726,6 +729,7 @@ dialog#settings::backdrop,dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
         </ol>
         <p>作った字幕は自動で保存され、次に同じ動画を開くとそのまま出ます。</p>
         <p>文字起こしのときに、声で話し手を聞き分けて、行ごとに A・B などの印を付けます。動画の下の「話し手」で、人ごとに名前と性別（自動／男性／女性）を決められます。翻訳はこれをもとに一人称や語尾を選びます。変えたら「この内容で訳し直す」を押してください。聞き分けが違う行は、「字幕を直す」で行ごとに話し手を付け替えられます。前に作った動画は印がないので、「メモ（全体）」に書くか、文字起こしをやり直してください。</p>
+        <p>歌の動画は、「字幕を作る」の前に「歌の動画（歌詞の字幕にする）」にチェックを入れてください。歌詞を1行ずつ文字起こしして、歌詞らしく訳します。有名な曲では、Geminiが著作権に配慮して歌詞の書き出しを止めることがあります。そのときは、正しい歌詞の字幕ファイルを「詳しい操作」から読み込めます。</p>
         <p>手元の動画ファイルは2GBまでです（Geminiに送れる上限）。画面収録などで大きくなった場合は、30分ずつなどに分けてください。</p>
         <p>長い動画の字幕づくりが途中で止まったり失敗したりしても、できた分は保存されます。もう一度「字幕を作る」を押すと続きから作ります。手元の動画は、送ってから40時間以内なら送り直しません。</p>
       </details>
@@ -829,7 +833,7 @@ function toSrt(cues){ return cues.map((c,i)=>`${i+1}\n${fmtSrt(c.start)} --> ${f
 
 /* ---------- state ---------- */
 let src=null;          // {type:"yt",id} | {type:"file",name,size,file}
-let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}, speakers="", transSpk="", people={}; // speakers: free note on who talks; people: {A:{name,g:""|"m"|"f",desc}} for the [A] marks on cues; both used by every translation; cues; weak: sentence text -> last dictation score
+let orig=[], trans=[], transLang="", trPartial=null, readings={romaji:{},kana:{}}, weak={}, speakers="", transSpk="", people={}, song=false; // song: lyrics mode for this video; // speakers: free note on who talks; people: {A:{name,g:""|"m"|"f",desc}} for the [A] marks on cues; both used by every translation; cues; weak: sentence text -> last dictation score
 const GENDER={m:"男性",f:"女性"};
 let srcExpanded=false, makeOpen=false;
 const WEAK_BELOW=70, WEAK_CLEAR=90; // a sentence scored below 70% is kept for review; 90% or more takes it off the list
@@ -837,12 +841,12 @@ const weakIdx=()=>orig.map((c,i)=>weak[c.text]!=null?i:-1).filter(i=>i>=0);
 
 let offset=0, scale=1;
 const srcKey = () => src ? (src.type==="yt" ? "yt:"+src.id : "file:"+src.name+":"+src.size) : null;
-function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak,speakers,transSpk,people})); touchHistory(); } }
+function saveSubs(){ const k=srcKey(); if(k){ store.set("jp-subs-"+k, JSON.stringify({orig,trans,transLang,trPartial,summary,fullText,readings,weak,speakers,transSpk,people,song})); touchHistory(); } }
 /* clears everything derived from the subtitles; keepOrig keeps the transcript itself */
 function resetSubs(keepOrig){ if(!keepOrig){ orig=[]; weak={}; speakers=""; people={}; } transSpk=""; trans=[]; transLang=""; trPartial=null; summary=null; fullText=null; readings={romaji:{},kana:{}}; }
 function hasTranslation(code){ return trans.length>0 && transLang===code; }
-function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); setLoop(false); if(!k) return;
-  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; speakers=typeof s.speakers==="string"?s.speakers:""; people=s.people&&typeof s.people==="object"&&!Array.isArray(s.people)?s.people:{}; transSpk=typeof s.transSpk==="string"?s.transSpk:speakers; if(transSpk===speakers) transSpk=spkSig(); /* older saves kept only the note */ if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
+function loadSubs(){ editing=false; if(dictating) endDict(); const k=srcKey(); resetSubs(); song=false; setLoop(false); if(!k) return;
+  try{ const s=JSON.parse(store.get("jp-subs-"+k)||"null"); if(s){ orig=s.orig||[]; trans=s.trans||[]; transLang=s.transLang||""; summary=s.summary||null; fullText=s.fullText||null; trPartial=s.trPartial||null; readings=s.readings||{romaji:{},kana:{}}; weak=s.weak&&typeof s.weak==="object"?s.weak:{}; speakers=typeof s.speakers==="string"?s.speakers:""; song=s.song===true; people=s.people&&typeof s.people==="object"&&!Array.isArray(s.people)?s.people:{}; transSpk=typeof s.transSpk==="string"?s.transSpk:speakers; if(transSpk===speakers) transSpk=spkSig(); /* older saves kept only the note */ if(trans.length && !transLang && !trPartial) transLang=$("#target").value||store.get("jp-target")||"ja"; } }catch(e){} }
 
 function status(kind,msg,el="#status"){ const s=$(el); if(!msg){ s.hidden=true; return; } s.hidden=false; s.className="status"+(kind?" "+kind:""); s.textContent=msg; }
 
@@ -1103,8 +1107,11 @@ async function gemini(input, {signal}={}){
   for(const st of (data?.steps||[])){ if(st?.type!=="model_output") continue; for(const c of (st.content||[])) if(c?.type==="text"&&c.text) texts.push(c.text); }
   if(!texts.length) for(const o of (data?.outputs||[])) if(o?.type==="text"&&o.text) texts.push(o.text);
   const text=texts.join("").trim();
+  const why=String(data?.status||"")+" "+String(data?.stop_reason||"")+" "+String(data?.error?.message||"");
+  const recited=/recitation|copyright/i.test(why);
+  if(!text && recited) throw {user:"Geminiが著作権に配慮して、書き出しを止めました（有名な曲の歌詞などで起こります）。もう一度押しても同じになることが多いです。正しい歌詞の字幕ファイルがあれば、「詳しい操作」から読み込めます。"};
   if(!text) throw {user:"Geminiから返事がありませんでした。もう一度試してください。"+(data?.status?`（状態：${data.status}）`:"")};
-  return {text, truncated: /max_tokens|incomplete/i.test(String(data?.status||"")+String(data?.stop_reason||""))};
+  return {text, recited, truncated: !recited && /max_tokens|incomplete/i.test(why)};
 }
 async function listModels(){
   const key=apiKey(); if(!key) return;
@@ -1175,6 +1182,11 @@ function speakerRule(){
 }
 const SPK_LINE=/^\s*SPEAKERS?\s*[:：]\s*(.+)$/im;
 function tPrompt(a,b,whole,known){
+  const range=whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`;
+  if(song) return `この動画${range}の「音声」だけを聞いて、歌われている歌詞と話された言葉を、聞こえたとおりに元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。翻訳はしないでください。
+- 歌詞は1行（ひと息のフレーズ）ごとに1つの字幕にする。くり返し（サビなど）も省略せず、歌われた回数だけ書く。
+- 前奏・間奏・後奏など、声のない部分は出力しない。掛け声やコーラスも聞き取れれば書く。
+SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}SRT以外の文章は書かないでください。声がまったくなければ NO_SPEECH とだけ出力してください。`;
   return `この動画${whole?"":`の ${fmtShort(a)}〜${fmtShort(b)} の区間`}の「音声」だけを聞いて、話された言葉どおりに一字一句、元の言語のまま文字起こししてください。画面に映っている文字や字幕は使わないでください。要約・省略・翻訳はしないでください。話し声のない部分（音楽だけなど）は出力しないでください。
 SRT形式で、各字幕は7秒以内、時刻は 00:00:00,000 の形式で出力してください。${whole?"":"時刻は、動画の始まりからの時刻にしてください。この区間の外は出力しないでください。"}
 各字幕の文の先頭に、声で聞き分けた話し手の印 [A] [B] [C]… を付けてください（同じ人には同じ印。話し手が替わるところで字幕を分ける）。${a===0?`
@@ -1211,6 +1223,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 function setRunning(on){ running=on; keepAwake(on); $("#stop").hidden=!on; $("#stop-row").hidden=!on; ["#bar","#bar-main"].forEach(id=>{ $(id).hidden=!on; $(id).classList.toggle("busy",on); $(id+" i").style.width=""; }); updateControls(); }
 function progress(f){ ["#bar","#bar-main"].forEach(id=>{ const done=f>=1; $(id).classList.toggle("busy",!done); $(id+" i").style.width=done?"100%":""; }); }
 $("#stop").addEventListener("click",()=>ctl?.abort());
+let lyricsCut=false; // the last transcription was stopped early for copyright
 /* transcription in progress, kept per video so a failed or stopped run can continue where it ended */
 const TPART="jp-tpart-", FILE_TTL=40*3600*1000; // Gemini keeps uploaded files for 48 hours
 function readTpart(k){ try{ const o=JSON.parse(store.get(TPART+k)||"null"); return o&&typeof o==="object"?o:null; }catch(e){ return null; } }
@@ -1227,7 +1240,7 @@ async function doTranscribe(say){
   if(!dur){ say("err","動画の長さがわかりませんでした。動画を一度再生してから、もう一度押してください。"); return false; }
   const k=srcKey(), old=readTpart(k);
   // the saved part is used only for the same video length
-  const tp= old && Math.abs((old.dur||0)-dur)<2 ? old : {dur, upto:0, cues:[]};
+  const tp= old && Math.abs((old.dur||0)-dur)<2 && !!old.song===song ? old : {dur, upto:0, cues:[], song};
   const resumed=tp.upto>0;
   const keep=()=>{ store.set(TPART+k, JSON.stringify(tp)); };
   const leftMsg=()=> tp.upto>0 ? `\n${fmtShort(tp.upto)}までの文字起こしは保存しました。もう一度押すと、続きから作ります。`
@@ -1246,7 +1259,8 @@ async function doTranscribe(say){
       say("",`文字起こし中…${whole?"":`（${fmtShort(a)}〜${fmtShort(b)} / ${fmtShort(dur)}）`}${resumed&&guard===0?"\n前回の続きから作っています。":""}\n動画の長さによって、1〜数分かかります。`);
       tp.people=tp.people||{};
       const known=Object.entries(tp.people).map(([id,x])=>`${id}=${x.desc||"不明"}`).join("; ");
-      const {text,truncated}=await gemini([{type:"text",text:tPrompt(a,b,whole,known)},media],{signal:ctl.signal});
+      const {text,truncated,recited}=await gemini([{type:"text",text:tPrompt(a,b,whole,known)},media],{signal:ctl.signal});
+      if(recited) tp.recited=true;
       const sm=text.match(SPK_LINE);
       if(sm){ let n=0; for(const part of sm[1].split(/[;；]/)){ const m=part.match(/^\s*([A-Z])\s*[=＝:：]\s*(.+?)\s*$/); if(m){ n++; if(!tp.people[m[1]]) tp.people[m[1]]={name:"",g:"",desc:m[2].slice(0,60)}; } }
         if(!n && a===0) tp.speakers=sm[1].trim().slice(0,200); }
@@ -1265,16 +1279,18 @@ async function doTranscribe(say){
     store.del(TPART+k);
     if(!fresh.length){ say("err","話し声が見つかりませんでした。今までの字幕はそのまま残しています。"); return false; }
     const note=speakers; resetSubs(); orig=fresh; speakers=note||tp.speakers||""; people=tp.people||{}; saveSubs(); renderAll();
-    say("ok",`文字起こしができました（${orig.length}行）。\n使ったモデル：${goodModel}`);
+    lyricsCut=!!tp.recited;
+    say(tp.recited?"err":"ok",`文字起こしができました（${orig.length}行）。${tp.recited?"\nただし、Geminiが著作権に配慮して途中で書き出しを止めたため、歌詞が最後まで出ていない可能性があります。":""}\n使ったモデル：${goodModel}`);
     return true;
   }catch(e){ reportError(say,e,leftMsg()); return false; }
 }
 $("#transcribe").addEventListener("click",()=>runJob(doTranscribe,"#status"));
 $("#make-all").addEventListener("click",()=>runJob(async say=>{
+    lyricsCut=false;
     if(!orig.length && !await doTranscribe(say)) return;
     const code=$("#target").value;
     if(hasTranslation(code)){ say("ok","字幕はもうできています。再生すると表示されます。"); return; }
-    if(await doTranslate(say)){ logEvents({made:1}); say("ok",`字幕ができました。再生すると表示されます。\n使ったモデル：${goodModel}`);
+    if(await doTranslate(say)){ logEvents({made:1}); say(lyricsCut?"err":"ok",`字幕ができました。再生すると表示されます。${lyricsCut?"\nただし、Geminiが著作権に配慮して途中で書き出しを止めたため、歌詞が最後まで出ていない可能性があります。":""}\n使ったモデル：${goodModel}`);
       if(readStyle() && document.documentElement.getAttribute("data-look")==="study") makeReadings(); }
 },"#status-main"));
 
@@ -1290,11 +1306,12 @@ async function translateChunk(a,b,code,ctx,signal){
   const rule=CJK.has(code)?"1つの字幕は全角32文字以内":"1つの字幕は半角84文字以内";
   const prompt=`あなたはプロの映像字幕翻訳者です。以下は動画の文字起こしを番号付きの行で並べたものです。これを「${langName(code)}」の字幕にしてください。原文がすでに${langName(code)}なら、翻訳せずに読みやすく整えるだけにしてください。
 ルール:
-- 断片的な行は文としてまとめて訳す。各字幕は、元になった行番号の範囲 from〜to で示す。
+${song?`- これは歌の歌詞です。各行を1つの字幕として訳し、行をまとめない（from と to は同じ番号）。
+- 歌詞らしく、意味と気持ちが伝わる自然な訳にする。韻や音数にはこだわりすぎない。くり返しの行は、同じ訳にそろえる。`:"- 断片的な行は文としてまとめて訳す。各字幕は、元になった行番号の範囲 from〜to で示す。"}
 - すべての行番号 0〜${n-1} を漏れなく順番にカバーする（次の字幕の from は直前の to+1）。
 - ${rule}。長い文は、同じ from〜to のまま複数の字幕に分けて順に並べてよい。改行は入れない。
 - 聞き間違いと思われる語は文脈から自然に補正する。判断できない固有名詞は原文の表記のまま。
-- 話されていない内容を足さない。字幕として自然な口語にする。
+- ${song?"歌われていない内容を足さない。":"話されていない内容を足さない。字幕として自然な口語にする。"}
 ${speakerRule()}
 ${CJK.has(code)?"- 文の区切りには句読点（、。）を使い、空白で区切らない。":""}
 ${ctx?`\n直前の字幕（文体と用語をそろえる参考。訳し直さない）:\n${ctx}\n`:""}
@@ -1578,7 +1595,7 @@ async function doFull(say){
   try{
     for(let i=0;i<pieces.length;i++){
       say("",`全文翻訳中…${pieces.length>1?` ${i+1} / ${pieces.length}`:""}`);
-      const prompt=`次の文字起こし（動画の${pieces.length>1?`一部。全${pieces.length}部分のうち${i+1}番目`:"全体"}。自動で作ったもので誤りを含む場合があります）を「${langName(code)}」に全文翻訳してください。原文がすでに${langName(code)}なら、翻訳せずに読みやすい文章に整えるだけにしてください。
+      const prompt=`次の文字起こし（動画の${pieces.length>1?`一部。全${pieces.length}部分のうち${i+1}番目`:"全体"}。自動で作ったもので誤りを含む場合があります）を「${langName(code)}」に全文翻訳してください。原文がすでに${langName(code)}なら、翻訳せずに読みやすい文章に整えるだけにしてください。${song?"\nこれは歌の歌詞です。段落にまとめず、原文の1行に訳の1行を対応させ、歌詞らしい訳にしてください（下の段落のルールより優先）。":""}
 - 省略や要約をせず、すべて訳す。
 - 聞き間違いと思われる語は文脈から補正する。判断できない固有名詞は原文の表記のまま。
 - 話の区切りで段落を分け、段落の間は空行にする。${CJK.has(code)?"句読点（、。）を使う。":""}
@@ -1925,7 +1942,7 @@ function renderMake(){
   const showNew = !done || makeOpen || running;
   $("#make-new").hidden=!showNew; $("#make-done").hidden=showNew;
   $("#make-chip").textContent=`✓ ${langName(transLang||code)}の字幕あり`;
-  renderSpk();
+  renderSpk(); $("#song").checked=song;
   $("#make-all").textContent = !orig.length ? "字幕を作る（文字起こし → 翻訳）" : (trans.length && transLang && transLang!==code ? `${langName(code)}に翻訳する` : "翻訳字幕を作る");
 }
 function renderSpk(){
@@ -1962,6 +1979,8 @@ $("#spk").addEventListener("input",()=>{ speakers=$("#spk").value.slice(0,200); 
 $("#spk-redo").addEventListener("click",()=>{ if(running) return; $("#target").value=transLang||$("#target").value;
   runJob(async say=>{ const keep={trans,transLang,transSpk}; trans=[]; transLang=""; trPartial=null;
     if(!await doTranslate(say) && !trans.length){ ({trans,transLang,transSpk}=keep); saveSubs(); renderAll(); } },"#status-main"); });
+$("#song").addEventListener("change",()=>{ song=$("#song").checked; if(orig.length) saveSubs();
+  status("", song&&orig.length ? "歌の動画にしました。今の字幕を歌詞として作り直すには、「詳しい操作」の「文字起こしする」から作り直してください（無料枠を1回分使います）。" : "", "#status-main"); });
 $("#make-change").addEventListener("click",()=>{ makeOpen=true; renderMake(); $("#target").focus(); });
 $("#target").addEventListener("change",()=>{ renderMake(); });
 $("#look-open").addEventListener("click",()=>{ const d=$("#look-dlg"); try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } });
@@ -2194,7 +2213,7 @@ $("#close-settings").addEventListener("click",closeSettings);
 $("#settings").addEventListener("click",e=>{ if(e.target===$("#settings")) closeSettings(); }); // tap outside closes
 
 /* update check: version.txt is fetched without cache, so a newer release shows a banner */
-const APP_VERSION="v43";
+const APP_VERSION="v44";
 $("h1 .tc").textContent=`00:00:00,000 --> ${APP_VERSION}`;
 let laterFor=""; // a version the viewer chose to postpone during this visit
 $("#ver-note").textContent="字幕プレーヤー "+APP_VERSION;
